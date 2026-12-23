@@ -1,5 +1,13 @@
 # SecurityLab AI v1
 
+## 오프라인 모의훈련 로그 분석
+
+Python 3.11 이상에서 표준 라이브러리만으로 방화벽·웹 인증 JSONL을 분석한다. [입력 예시, 규칙 설정, 결과 검토 및 테스트](offline_detection/README.md)
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -S -m offline_detection --input offline_detection/samples/exercise.jsonl --config offline_detection/rules.json --output verification_tmp/offline_detection.json
+```
+
 ## 저장 결과 감사 · 오프라인 CLI
 
 저장소 루트에서 Python 의존성을 준비한 뒤 아래 명령을 실행한다. 기본 출력은 사례별 Markdown 표다. JSON이 필요하면 끝에 `--format json`을 붙인다.

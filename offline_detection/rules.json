@@ -1,0 +1,18 @@
+{
+  "denied_ports": {
+    "window_seconds": 30,
+    "min_distinct_ports": 3
+  },
+  "login_after_failures": {
+    "window_seconds": 60,
+    "min_failures": 3,
+    "success_within_seconds": 10
+  },
+  "outbound_spike": {
+    "bucket_seconds": 60,
+    "history_buckets": 4,
+    "min_samples": 3,
+    "multiplier": 3,
+    "min_bytes": 100
+  }
+}
