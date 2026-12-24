@@ -6,7 +6,10 @@ Python 3.11 이상에서 표준 라이브러리만으로 방화벽·웹 인증 J
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -S -m offline_detection --input offline_detection/samples/exercise.jsonl --config offline_detection/rules.json --output verification_tmp/offline_detection.json
+.\.venv\Scripts\python.exe -X utf8 -S -m offline_detection --report verification_tmp/offline_detection.json --alert 2
 ```
+
+[독립 합성 30사례의 최초 평가](reports/offline_detection_evaluation_20261224/README.md) · [저장된 경보와 보류 조회](offline_detection/README.md#저장된-경보와-보류-조회)
 
 ## 저장 결과 감사 · 오프라인 CLI
 

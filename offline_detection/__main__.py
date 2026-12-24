@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from textwrap import indent
 
+from .detail import review
 from .engine import Report, open_report
 
 
@@ -72,16 +73,39 @@ def save_report(report: Report, output: Path) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def selection(text):
+    if not text.isascii() or not text.isdecimal() or len(text) > 18 or int(text) < 1:
+        raise argparse.ArgumentTypeError("선택 번호는 1부터 시작하는 정수입니다")
+    return int(text)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="합성 방화벽·웹 인증 JSONL 오프라인 분석")
-    parser.add_argument("--input", type=Path, required=True, help="UTF-8 JSONL 이벤트")
-    parser.add_argument("--config", type=Path, default=Path(__file__).with_name("rules.json"),
-                        help="규칙 JSON 파일")
-    parser.add_argument("--output", type=Path, required=True, help="저장할 JSON 보고서")
+    parser = argparse.ArgumentParser(description="합성 방화벽·웹 인증 로그 분석 및 저장 결과 조회")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--input", type=Path, help="분석할 UTF-8 JSONL 이벤트")
+    mode.add_argument("--report", type=Path, help="조회할 저장 보고서 (기본 첫 경보)")
+    parser.add_argument("--config", type=Path, help="분석에 쓸 규칙 JSON 파일")
+    parser.add_argument("--output", type=Path, help="분석 결과를 저장할 JSON 보고서")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--alert", type=selection, metavar="N", help="저장된 경보 번호 (1부터)")
+    choice.add_argument("--deferred", type=selection, metavar="N", help="판정 보류 번호 (1부터)")
     args = parser.parse_args()
+    if args.report is not None:
+        if args.output is not None or args.config is not None:
+            parser.error("조회에는 --output 또는 --config를 사용할 수 없습니다")
+        try:
+            print(review(local_path(args.report), args.alert, args.deferred))
+        except (ValueError, OSError) as exc:
+            print(f"조회 오류 · {exc}", file=sys.stderr)
+            return 2
+        return 0
+    if args.alert is not None or args.deferred is not None:
+        parser.error("--alert와 --deferred는 --report와 함께 사용하세요")
+    if args.output is None:
+        parser.error("분석 결과를 저장할 --output을 지정하세요")
     try:
         source = local_path(args.input)
-        config = local_path(args.config)
+        config = local_path(args.config or Path(__file__).with_name("rules.json"))
         output = local_path(args.output)
         if output in (source, config) or (output.exists() and
                                          (output.samefile(source) or output.samefile(config))):
