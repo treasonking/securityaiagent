@@ -1,0 +1,550 @@
+{
+  "baseline": "ba371caee4c82c4e4b4983321c1f30612a3f0ea0",
+  "ctu_end": {
+    "captures": {
+      "benign-user-traffic-1": {
+        "coverage": {
+          "allow": 1065,
+          "cross_minute": 597,
+          "deny": 6,
+          "missing_duration": 3,
+          "no_reply": 2844,
+          "other": 31146,
+          "rows": 35064
+        },
+        "ports": {
+          "alerts": 0,
+          "max_distinct_30s": 1
+        },
+        "volume": {
+          "buckets": 106,
+          "fn": 0,
+          "fp": 7,
+          "held_negative": 75,
+          "tn": 24,
+          "tp": 0
+        }
+      },
+      "malicious-malware-1": {
+        "coverage": {
+          "allow": 7490,
+          "cross_minute": 46,
+          "deny": 39,
+          "missing_duration": 6,
+          "no_reply": 7735,
+          "other": 74790,
+          "rows": 90060
+        },
+        "ports": {
+          "alerts": 0,
+          "max_distinct_30s": 1
+        },
+        "volume": {
+          "buckets": 1430,
+          "fn": 1391,
+          "fn_below_ratio": 1391,
+          "fp": 0,
+          "held_negative": 1,
+          "held_positive": 32,
+          "tn": 0,
+          "tp": 1,
+          "unscored_held": 1,
+          "unscored_quiet": 4
+        }
+      },
+      "malicious-malware-2": {
+        "coverage": {
+          "allow": 505,
+          "blank": 2,
+          "cross_minute": 159,
+          "deny": 10845,
+          "no_reply": 16357,
+          "other": 518,
+          "rows": 28225
+        },
+        "ports": {
+          "alerts": 1,
+          "max_distinct_30s": 992
+        },
+        "volume": {
+          "buckets": 325,
+          "fn": 0,
+          "fp": 0,
+          "held_negative": 21,
+          "held_positive": 303,
+          "tn": 0,
+          "tp": 0,
+          "unscored_held": 1
+        }
+      },
+      "malicious-portscan-1": {
+        "coverage": {
+          "allow": 2,
+          "deny": 3,
+          "no_reply": 1993,
+          "other": 3,
+          "rows": 2001
+        },
+        "ports": {
+          "alerts": 0,
+          "max_distinct_30s": 2
+        },
+        "volume": {
+          "buckets": 1,
+          "fn": 0,
+          "fp": 0,
+          "held_positive": 1,
+          "tn": 0,
+          "tp": 0
+        }
+      },
+      "malicious-portscan-2": {
+        "coverage": {
+          "allow": 1,
+          "deny": 1,
+          "no_reply": 197,
+          "other": 3,
+          "rows": 202
+        },
+        "ports": {
+          "alerts": 0,
+          "max_distinct_30s": 1
+        },
+        "volume": {
+          "buckets": 1,
+          "fn": 0,
+          "fp": 0,
+          "held_positive": 1,
+          "tn": 0,
+          "tp": 0
+        }
+      },
+      "malicious-portscan-3": {
+        "coverage": {
+          "allow": 2,
+          "deny": 82,
+          "no_reply": 131063,
+          "other": 3,
+          "rows": 131150
+        },
+        "ports": {
+          "alerts": 0,
+          "max_distinct_30s": 2
+        },
+        "volume": {
+          "buckets": 1,
+          "fn": 0,
+          "fp": 0,
+          "held_positive": 1,
+          "tn": 0,
+          "tp": 0
+        }
+      }
+    },
+    "coverage": {
+      "allow": 9065,
+      "blank": 2,
+      "cross_minute": 802,
+      "deny": 10976,
+      "missing_duration": 9,
+      "no_reply": 160189,
+      "other": 106463,
+      "rows": 286702
+    },
+    "port_scan_captures": {
+      "fn": 3,
+      "fp": 0,
+      "tn": 1,
+      "tp": 0,
+      "unscored_alert": 1,
+      "unscored_quiet": 1
+    },
+    "volume_label_proxy": {
+      "buckets": 1864,
+      "fn": 1391,
+      "fn_below_ratio": 1391,
+      "fp": 7,
+      "held_negative": 97,
+      "held_positive": 338,
+      "tn": 24,
+      "tp": 1,
+      "unscored_held": 2,
+      "unscored_quiet": 4
+    }
+  },
+  "ctu_packet": {
+    "captures": {
+      "benign-user-traffic-1": {
+        "coverage": {
+          "flows": 1065,
+          "ip_bytes": 3081313,
+          "packets": 11340
+        },
+        "volume": {
+          "buckets": 144,
+          "fn": 0,
+          "fp": 8,
+          "held_negative": 66,
+          "tn": 70,
+          "tp": 0
+        }
+      },
+      "malicious-malware-1": {
+        "coverage": {
+          "flows": 7490,
+          "ip_bytes": 872795,
+          "packets": 8348
+        },
+        "volume": {
+          "buckets": 1436,
+          "fn": 1394,
+          "fn_below_floor": 1,
+          "fn_below_ratio": 1393,
+          "fp": 0,
+          "held_negative": 1,
+          "held_positive": 34,
+          "tn": 0,
+          "tp": 2,
+          "unscored_held": 1,
+          "unscored_quiet": 4
+        }
+      },
+      "malicious-malware-2": {
+        "coverage": {
+          "flows": 505,
+          "ip_bytes": 536971,
+          "packets": 5170
+        },
+        "volume": {
+          "buckets": 574,
+          "fn": 2,
+          "fn_below_floor": 1,
+          "fn_below_ratio": 1,
+          "fp": 0,
+          "held_negative": 21,
+          "held_positive": 549,
+          "tn": 0,
+          "tp": 1,
+          "unscored_held": 1
+        }
+      },
+      "malicious-portscan-1": {
+        "coverage": {
+          "flows": 2,
+          "ip_bytes": 168,
+          "packets": 4
+        },
+        "volume": {
+          "buckets": 1,
+          "fn": 0,
+          "fp": 0,
+          "held_positive": 1,
+          "tn": 0,
+          "tp": 0
+        }
+      },
+      "malicious-portscan-2": {
+        "coverage": {
+          "flows": 1,
+          "ip_bytes": 84,
+          "packets": 2
+        },
+        "volume": {
+          "buckets": 1,
+          "fn": 0,
+          "fp": 0,
+          "held_positive": 1,
+          "tn": 0,
+          "tp": 0
+        }
+      },
+      "malicious-portscan-3": {
+        "coverage": {
+          "flows": 2,
+          "ip_bytes": 168,
+          "packets": 4
+        },
+        "volume": {
+          "buckets": 1,
+          "fn": 0,
+          "fp": 0,
+          "held_positive": 1,
+          "tn": 0,
+          "tp": 0
+        }
+      }
+    },
+    "coverage": {
+      "flows": 9065,
+      "ip_bytes": 4491499,
+      "packets": 24868
+    },
+    "volume_label_proxy": {
+      "buckets": 2157,
+      "fn": 1396,
+      "fn_below_floor": 2,
+      "fn_below_ratio": 1394,
+      "fp": 8,
+      "held_negative": 88,
+      "held_positive": 586,
+      "tn": 70,
+      "tp": 3,
+      "unscored_held": 2,
+      "unscored_quiet": 4
+    }
+  },
+  "ctu_start": {
+    "captures": {
+      "benign-user-traffic-1": {
+        "coverage": {
+          "allow": 1065,
+          "cross_minute": 597,
+          "deny": 6,
+          "missing_duration": 3,
+          "no_reply": 2844,
+          "other": 31146,
+          "rows": 35064
+        },
+        "ports": {
+          "alerts": 0,
+          "max_distinct_30s": 1
+        },
+        "volume": {
+          "buckets": 95,
+          "fn": 0,
+          "fp": 3,
+          "held_negative": 77,
+          "tn": 15,
+          "tp": 0
+        }
+      },
+      "malicious-malware-1": {
+        "coverage": {
+          "allow": 7490,
+          "cross_minute": 46,
+          "deny": 39,
+          "missing_duration": 6,
+          "no_reply": 7735,
+          "other": 74790,
+          "rows": 90060
+        },
+        "ports": {
+          "alerts": 0,
+          "max_distinct_30s": 1
+        },
+        "volume": {
+          "buckets": 1428,
+          "fn": 1391,
+          "fn_below_ratio": 1391,
+          "fp": 0,
+          "held_negative": 1,
+          "held_positive": 30,
+          "tn": 0,
+          "tp": 1,
+          "unscored_held": 1,
+          "unscored_quiet": 4
+        }
+      },
+      "malicious-malware-2": {
+        "coverage": {
+          "allow": 505,
+          "blank": 2,
+          "cross_minute": 159,
+          "deny": 10845,
+          "no_reply": 16357,
+          "other": 518,
+          "rows": 28225
+        },
+        "ports": {
+          "alerts": 1,
+          "max_distinct_30s": 992
+        },
+        "volume": {
+          "buckets": 320,
+          "fn": 0,
+          "fp": 0,
+          "held_negative": 21,
+          "held_positive": 298,
+          "tn": 0,
+          "tp": 0,
+          "unscored_held": 1
+        }
+      },
+      "malicious-portscan-1": {
+        "coverage": {
+          "allow": 2,
+          "deny": 3,
+          "no_reply": 1993,
+          "other": 3,
+          "rows": 2001
+        },
+        "ports": {
+          "alerts": 0,
+          "max_distinct_30s": 2
+        },
+        "volume": {
+          "buckets": 1,
+          "fn": 0,
+          "fp": 0,
+          "held_positive": 1,
+          "tn": 0,
+          "tp": 0
+        }
+      },
+      "malicious-portscan-2": {
+        "coverage": {
+          "allow": 1,
+          "deny": 1,
+          "no_reply": 197,
+          "other": 3,
+          "rows": 202
+        },
+        "ports": {
+          "alerts": 0,
+          "max_distinct_30s": 1
+        },
+        "volume": {
+          "buckets": 1,
+          "fn": 0,
+          "fp": 0,
+          "held_positive": 1,
+          "tn": 0,
+          "tp": 0
+        }
+      },
+      "malicious-portscan-3": {
+        "coverage": {
+          "allow": 2,
+          "deny": 82,
+          "no_reply": 131063,
+          "other": 3,
+          "rows": 131150
+        },
+        "ports": {
+          "alerts": 0,
+          "max_distinct_30s": 2
+        },
+        "volume": {
+          "buckets": 1,
+          "fn": 0,
+          "fp": 0,
+          "held_positive": 1,
+          "tn": 0,
+          "tp": 0
+        }
+      }
+    },
+    "coverage": {
+      "allow": 9065,
+      "blank": 2,
+      "cross_minute": 802,
+      "deny": 10976,
+      "missing_duration": 9,
+      "no_reply": 160189,
+      "other": 106463,
+      "rows": 286702
+    },
+    "port_scan_captures": {
+      "fn": 3,
+      "fp": 0,
+      "tn": 1,
+      "tp": 0,
+      "unscored_alert": 1,
+      "unscored_quiet": 1
+    },
+    "volume_label_proxy": {
+      "buckets": 1846,
+      "fn": 1391,
+      "fn_below_ratio": 1391,
+      "fp": 3,
+      "held_negative": 99,
+      "held_positive": 331,
+      "tn": 15,
+      "tp": 1,
+      "unscored_held": 2,
+      "unscored_quiet": 4
+    }
+  },
+  "detector_sha256": "69b34e29586a3bf3b5bd51943c60772937d289044190b9126ea6e40ffdab9dce",
+  "lanl": {
+    "coverage": {
+      "failures": 374,
+      "matched_keys": 48,
+      "outside_profile": 578214,
+      "positive_keys": 55,
+      "rows": 651867,
+      "successes": 72107,
+      "unmatched_keys": 7,
+      "warmup": 1172
+    },
+    "start_second": 766800,
+    "stop_exclusive": 770400,
+    "success_events": {
+      "fn": 48,
+      "fn_no_failure": 47,
+      "fn_one_or_two": 1,
+      "fp": null,
+      "tn": null,
+      "tp": 0,
+      "unknown_alert": 0,
+      "unknown_quiet": 72059,
+      "warmup_quiet": 1167
+    }
+  },
+  "rules": {
+    "denied_ports": {
+      "min_distinct_ports": 3,
+      "window_seconds": 30
+    },
+    "login_after_failures": {
+      "min_failures": 3,
+      "success_within_seconds": 10,
+      "window_seconds": 60
+    },
+    "outbound_spike": {
+      "bucket_seconds": 60,
+      "history_buckets": 4,
+      "min_bytes": 100,
+      "min_samples": 3,
+      "multiplier": 3
+    }
+  },
+  "rules_sha256": "5624a2cc082d13c64a56cdd8449c360b1f791b4116238cb7ba2703822e374510",
+  "source_sha256": {
+    "auth.part": "228030cb2e534ab9e3b7b50f0d0aa0cc16323aa10d7d0a6de06d2ff8859c0d25",
+    "pcap.zip": "fa1da03ac3797f70747c62b89f12cc31305cc260f74162c6b8060aeb2e74c518",
+    "redteam.txt.gz": "606635837c684ad11e464075ecf97bc5df325ff7d7f64614d2d8c8af18051669",
+    "zeek.zip": "7350b5acfffbfd259266bf2f6ca1c3c7c721d80e59bc58502a8c82334a6f8065"
+  },
+  "timing_errors": {
+    "end": {
+      "fn": 2,
+      "fp": 5,
+      "reference_alert_estimate_absent": 4,
+      "reference_alert_estimate_held": 2,
+      "reference_held_estimate_absent": 268,
+      "reference_held_estimate_held": 408,
+      "reference_quiet_estimate_absent": 21,
+      "reference_quiet_estimate_held": 27,
+      "tn": 1417,
+      "tp": 3
+    },
+    "start": {
+      "fn": 1,
+      "fp": 0,
+      "reference_alert_estimate_absent": 2,
+      "reference_alert_estimate_held": 4,
+      "reference_held_estimate_absent": 270,
+      "reference_held_estimate_held": 406,
+      "reference_quiet_estimate_absent": 39,
+      "reference_quiet_estimate_held": 22,
+      "tn": 1409,
+      "tp": 4
+    }
+  },
+  "volume_alert_minutes": {
+    "both": 3,
+    "end_only": 5,
+    "start_only": 1
+  }
+}
