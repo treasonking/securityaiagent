@@ -8,6 +8,32 @@
 .\.venv\Scripts\python.exe -X utf8 -S -m unittest discover -s tests -p "test_offline_detection*.py" -v
 ```
 
+## 독립 합성 30사례 평가
+
+PR #13의 `eb30a1fbbc52ab59d80d742e5b4ba44b97b5083a`와 기본 설정이 평가 기준이다. [독립 로그 122행](../validation/offline_detection/events.jsonl)과 [사례별 기대 판정·이유·근거 ID](../validation/offline_detection/expectations.json)는 첫 분석 전에 커밋 `9ba08f1`로 고정했다. [최초 성적과 사례별 비교](../reports/offline_detection_evaluation_20261224/README.md)는 보존한다.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -S -m scripts.evaluate_offline_detection --output-dir verification_tmp/independent30
+```
+
+평가 명령은 로그와 기대값, 기본 설정의 해시를 확인하고 별도 프로세스로 실제 분석 CLI를 실행한다. 탐지기에는 로그와 설정만 전달한다. 새 디렉터리에 원본 분석 보고서 `report.json`, 사례별 채점 기록 `evaluation.json`, 요약 `README.md`를 쓴다. 기존 디렉터리는 덮어쓰지 않으므로 반복할 때는 새 이름을 지정한다. 종료 코드 0은 모두 일치, 1은 판정 또는 근거 불일치, 2는 입력·실행 오류다.
+
+한 사례당 한 번 채점한다. 송신량은 `focus` 이벤트가 속한 현재 구간을 기준으로 보류를 평가한다. 초기 기준선 수집과 다른 장비의 보류는 제외한다. 기대 또는 실제가 보류인 사례는 TP·FP·FN·TN에서 분리한다. 정밀도는 TP/(TP+FP), 재현율은 TP/(TP+FN), 보류 일치율은 보류 일치 수를 기대 보류 수로 나눈 값이다. 분모가 0이면 산출 불가다. 판정과 별개로 규칙·대상·근거 ID 순서가 다르거나 같은 사례에서 여러 번 감지돼도 불일치로 기록한다.
+
+## 저장된 경보와 보류 조회
+
+위 예제와 독립 평가를 실행한 다음, 저장된 보고서의 경보와 판정 보류를 각각 **1번부터** 선택한다. 다음 명령은 순서대로 송신량 경보 한 건, 기준선이 부족한 장비 한 건, 경보가 없는 정상 샘플을 확인한다.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -S -m offline_detection --report verification_tmp/independent30/report.json --alert 11
+.\.venv\Scripts\python.exe -X utf8 -S -m offline_detection --report verification_tmp/independent30/report.json --deferred 34
+.\.venv\Scripts\python.exe -X utf8 -S -m offline_detection --report verification_tmp/offline_detection_normal.json
+```
+
+번호를 생략하면 첫 경보를 표시한다. 경보가 없으면 보류 건수와 확인 방법을 안내한다. 없는 번호·잘못된 형식은 이유를 출력하고 종료 코드 2를 반환한다. 같은 명령에서 `--alert`와 `--deferred`를 함께 지정할 수 없다.
+
+조회는 원본 로그 없이 저장된 관측과 당시 설정을 읽으며 파일을 수정하거나 재분석하지 않는다. 근거 ID는 순서대로 세어 총수와 앞 20개만 출력한다. 큰 ID 배열도 한 번에 메모리에 올리지 않는다. 파일 끝까지 읽어 항목 수를 확인하므로 큰 보고서일수록 조회 시간이 늘어난다. 저장 파일의 진위나 원본 이벤트의 무결성까지 보증하는 기능은 아니다.
+
 ## 입력 형식
 
 UTF-8 JSONL의 한 줄이 한 이벤트다. 아래 두 예시의 모든 필드는 해당 유형에서 필수다. 전체 파일에서 `id`는 고유한 문자열이고, `time`은 초 단위 ISO 8601 시각에 `Z` 또는 `±HH:MM`을 붙인다. 소수점 아래 6자리까지 허용한다.
