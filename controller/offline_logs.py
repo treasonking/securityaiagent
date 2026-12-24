@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query,
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
+from controller.log_investigation import Investigations, Question, Review
 from controller.repository import Repository
 from offline_detection.detail import RULES, _explain
 from offline_detection.engine import open_report
@@ -22,6 +23,7 @@ PAGE_SIZE = 20
 Section = Literal["alerts", "deferred"]
 AnalysisId = Annotated[str, PathParam(pattern=r"^log_[0-9a-f]{32}$")]
 Page = Annotated[int, Query(ge=1, le=1_000_000)]
+Number = Annotated[int, PathParam(ge=1, le=1_000_000)]
 
 
 def findings(report):
@@ -77,8 +79,9 @@ async def receive(request: Request, path: Path):
         raise HTTPException(400, "업로드가 완료되지 않았습니다.")
 
 
-def attach_log_analysis(app, repo: Repository, owner, write_owner):
+def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None):
     router = APIRouter(prefix="/api/offline-logs")
+    investigations = Investigations(repo, model_id)
     gate = asyncio.Lock()
 
     async def submit(user, *, request=None, sample=None):
@@ -122,12 +125,32 @@ def attach_log_analysis(app, repo: Repository, owner, write_owner):
         return {**data, "section": section, "page": page, "page_size": PAGE_SIZE}
 
     @router.get("/{analysis_id}/{section}/{number}")
-    def detail(analysis_id: AnalysisId, section: Section,
-               number: Annotated[int, PathParam(ge=1, le=1_000_000)],
+    def detail(analysis_id: AnalysisId, section: Section, number: Number,
                page: Page = 1, user: str = Depends(owner)):
         data = repo.log_finding(user, analysis_id, section, number, page)
         if not data:
             raise HTTPException(404, "선택한 근거를 찾을 수 없습니다.")
         return {**data, "analysis_id": analysis_id, "section": section, "page_size": PREVIEW}
+
+    @router.post("/{analysis_id}/{section}/{number}/ask")
+    async def ask(analysis_id: AnalysisId, section: Section, number: Number,
+                  question: Question, user: str = Depends(write_owner)):
+        return await investigations.ask(user, (analysis_id, section, number), question)
+
+    @router.post("/{analysis_id}/{section}/{number}/notes")
+    def save(analysis_id: AnalysisId, section: Section, number: Number,
+             review: Review, user: str = Depends(write_owner)):
+        return investigations.save(user, (analysis_id, section, number), review)
+
+    @router.get("/{analysis_id}/{section}/{number}/notes")
+    def notes(analysis_id: AnalysisId, section: Section, number: Number,
+              page: Page = 1, user: str = Depends(owner)):
+        return investigations.notes(user, (analysis_id, section, number), page)
+
+    @router.get("/{analysis_id}/{section}/{number}/notes/{note_id}")
+    def reopen(analysis_id: AnalysisId, section: Section, number: Number,
+               note_id: Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")],
+               user: str = Depends(owner)):
+        return investigations.reopen(user, (analysis_id, section, number), note_id)
 
     app.include_router(router)

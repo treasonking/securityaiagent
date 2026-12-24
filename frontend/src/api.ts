@@ -48,7 +48,7 @@ export type RunState = {
 };
 
 export type AppConfig = {
-  offline_logs: { max_bytes: number; standalone: boolean } | null;
+  offline_logs: { max_bytes: number; standalone: boolean; investigation_model: boolean } | null;
   workflow: string;
   providers: Record<"mock" | "openai", { configured: boolean; verified: boolean }>;
   transports: string[];
@@ -100,6 +100,18 @@ export async function logoutSession(): Promise<void> {
 
 export function writeHeaders(): HeadersInit {
   return { "Content-Type": "application/json", "X-CSRF-Token": csrfToken };
+}
+
+export async function investigationRequest<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch("/api/offline-logs" + path, {
+    credentials: "same-origin", cache: "no-store",
+    ...(body === undefined ? {} : { method: "POST", headers: writeHeaders(), body: JSON.stringify(body) }),
+  });
+  if (response.status === 401) throw new Error("다시 로그인하세요.");
+  if (response.status === 409) throw new Error("메모 또는 답변과 저장된 근거가 일치하지 않습니다. 항목을 다시 확인하세요.");
+  if (response.status === 502) throw new Error("모델 응답 또는 인용 검증에 실패했습니다. 저장 기록 기반 설명을 사용하세요.");
+  if (!response.ok) throw new Error("선택한 항목과 요청 내용을 확인하세요.");
+  return response.json();
 }
 
 export async function logRequest<T>(path: string, upload?: File | "exercise" | "normal"): Promise<T> {
