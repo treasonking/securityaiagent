@@ -20,6 +20,7 @@ from common.schemas import Evidence, OfflineVerificationImport, RunReport, RunSt
 from controller.auth import SessionSigner
 from controller.engine import RunEngine
 from controller.manager import ManagerSettings, RunManager
+from controller.offline_logs import MAX_BYTES, attach_log_analysis
 from controller.reporting import ReportWriter
 from controller.repository import Repository
 from controller.tool_clients import FunctionWorkerClient, MCPWorkerClient, ToolClient
@@ -48,6 +49,7 @@ class AppSettings:
     openai_configured: bool = False
     offline_import_token: str | None = None
     saved_results_only: bool = False
+    offline_logs_only: bool = False
 
 
 class SessionRequest(BaseModel):
@@ -121,11 +123,18 @@ def create_app(
             origin = request.headers.get("origin")
             if origin not in settings.allowed_origins:
                 return Response(status_code=403, content="origin rejected")
+        path = request.url.path
+        if settings.saved_results_only and path.startswith("/api/offline-logs"):
+            return Response(status_code=404)
+        if settings.offline_logs_only and path.startswith("/api/") and path not in {
+            "/api/session", "/api/config", "/api/health"
+        } and path != "/api/offline-logs" and not path.startswith("/api/offline-logs/"):
+            return Response(status_code=404)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         response.headers["Referrer-Policy"] = "no-referrer"
-        if request.url.path.startswith('/api/operator'):
+        if path.startswith(('/api/operator', '/api/offline-logs')):
             response.headers['Cache-Control'] = 'no-store'
         return response
 
@@ -196,6 +205,9 @@ def create_app(
     async def config(_owner_id: str = Depends(owner)) -> dict[str, object]:
         return {
             "workflow": "fixed-scenario-verifier-with-llm-candidate-generation",
+            "offline_logs": None if settings.saved_results_only else {
+                "max_bytes": MAX_BYTES, "standalone": settings.offline_logs_only,
+            },
             "providers": {
                 "mock": {"configured": True, "verified": True},
                 "openai": {"configured": settings.openai_configured, "verified": False},
@@ -391,6 +403,8 @@ def create_app(
 
     from controller.workspace_api import attach_workspace
     attach_workspace(app,workspace,owner,write_owner,saved_results_only=settings.saved_results_only)
+    if not settings.saved_results_only:
+        attach_log_analysis(app, repo, owner, write_owner)
     frontend_dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
     if frontend_dist.exists():
         app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
