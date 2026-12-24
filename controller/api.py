@@ -201,12 +201,16 @@ def create_app(
             "phase_2": {"nmap": "not_implemented", "playwright": "not_implemented"},
         }
 
+    investigation_model = (settings.model_id if settings.openai_configured
+                           and not settings.offline_logs_only else None)
+
     @app.get("/api/config")
     async def config(_owner_id: str = Depends(owner)) -> dict[str, object]:
         return {
             "workflow": "fixed-scenario-verifier-with-llm-candidate-generation",
             "offline_logs": None if settings.saved_results_only else {
                 "max_bytes": MAX_BYTES, "standalone": settings.offline_logs_only,
+                "investigation_model": bool(investigation_model),
             },
             "providers": {
                 "mock": {"configured": True, "verified": True},
@@ -404,7 +408,7 @@ def create_app(
     from controller.workspace_api import attach_workspace
     attach_workspace(app,workspace,owner,write_owner,saved_results_only=settings.saved_results_only)
     if not settings.saved_results_only:
-        attach_log_analysis(app, repo, owner, write_owner)
+        attach_log_analysis(app, repo, owner, write_owner, investigation_model)
     frontend_dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
     if frontend_dist.exists():
         app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")

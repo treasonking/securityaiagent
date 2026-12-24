@@ -1,0 +1,11 @@
+import type { Cursor, Section } from "./log-selection.js";
+
+export type Scope = { analysis_id: string; section: Section; number: number };
+export type Citation = Scope & { page: number; position: number; event_id: string };
+export function sameFinding(cursor: Cursor, source: Scope): boolean;
+export function citedPosition(cursor: Cursor, page: Scope & { page: number; event_ids: string[] },
+  ref: Citation | null): number | null;
+export function latestRequest(): {
+  invalidate(): void;
+  run<T>(task: () => Promise<T>, accept: (value: T) => void, reject: (error: unknown) => void): Promise<void>;
+};

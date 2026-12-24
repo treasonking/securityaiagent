@@ -118,6 +118,18 @@ class Repository:
                     FOREIGN KEY (analysis_id, section, number)
                         REFERENCES log_findings ON DELETE CASCADE
                 );
+                CREATE TABLE IF NOT EXISTS log_notes (
+                    note_id TEXT PRIMARY KEY,
+                    analysis_id TEXT NOT NULL,
+                    section TEXT NOT NULL,
+                    number INTEGER NOT NULL,
+                    created_at TEXT NOT NULL,
+                    answer_json TEXT NOT NULL,
+                    FOREIGN KEY (analysis_id, section, number)
+                        REFERENCES log_findings ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS log_note_history
+                    ON log_notes(analysis_id, section, number, created_at DESC);
                 """
             )
             connection.execute(
@@ -128,6 +140,9 @@ class Repository:
             )
             connection.execute(
                 "INSERT OR IGNORE INTO schema_version(version, applied_at) VALUES (?, ?)", (3, utc_now())
+            )
+            connection.execute(
+                "INSERT OR IGNORE INTO schema_version(version, applied_at) VALUES (?, ?)", (4, utc_now())
             )
 
     def save_log_analysis(self, owner: str, summary: dict, findings: Iterator, page_size: int) -> dict:
@@ -172,14 +187,47 @@ class Repository:
 
     def log_finding(self, owner: str, analysis_id: str, section: str, number: int, page: int):
         with self._connect() as db:
-            row = db.execute("""SELECT detail_json, ids_json FROM log_analyses
-                                JOIN log_findings USING(analysis_id)
-                                JOIN log_evidence_pages USING(analysis_id,section,number)
-                                WHERE owner_id=? AND analysis_id=? AND section=? AND number=? AND page=?""",
-                             (owner, analysis_id, section, number, page)).fetchone()
-            if row:
-                return {**json.loads(row[0]), "event_ids": json.loads(row[1]), "page": page}
-            return None
+            return self._log_page(db, owner, analysis_id, section, number, page)
+
+    @staticmethod
+    def _log_page(db, owner, analysis_id, section, number, page):
+        row = db.execute("""SELECT detail_json, ids_json FROM log_analyses
+                            JOIN log_findings USING(analysis_id)
+                            JOIN log_evidence_pages USING(analysis_id,section,number)
+                            WHERE owner_id=? AND analysis_id=? AND section=? AND number=? AND page=?""",
+                         (owner, analysis_id, section, number, page)).fetchone()
+        if row:
+            return {**json.loads(row[0]), "event_ids": json.loads(row[1]), "page": page}
+        return None
+
+    def save_log_note(self, owner, key, page, review):
+        """Rebuild the reviewed answer under the same lock as the insert."""
+        with self._write_lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            note_id, answer = review(self._log_page(db, owner, *key, page))
+            db.execute("""INSERT INTO log_notes VALUES (?, ?, ?, ?, ?, ?)
+                          ON CONFLICT(note_id) DO NOTHING""",
+                       (note_id, *key, utc_now(), json.dumps(answer, ensure_ascii=False)))
+            return note_id
+
+    def log_notes(self, owner, key, offset, count):
+        with self._connect() as db:
+            rows = db.execute("""SELECT note_id, log_notes.created_at,
+                                        json_extract(answer_json, '$.question')
+                                 FROM log_notes
+                                 JOIN log_analyses USING(analysis_id)
+                                 WHERE owner_id=? AND analysis_id=? AND section=? AND number=?
+                                 ORDER BY log_notes.created_at DESC, log_notes.rowid DESC
+                                 LIMIT ? OFFSET ?""", (owner, *key, count, offset))
+            return [{"note_id": row[0], "saved_at": row[1], "question": row[2]}
+                    for row in rows]
+
+    def log_note(self, owner, key, note_id):
+        with self._connect() as db:
+            row = db.execute("""SELECT answer_json FROM log_notes JOIN log_analyses USING(analysis_id)
+                                WHERE owner_id=? AND analysis_id=? AND section=? AND number=?
+                                AND note_id=?""", (owner, *key, note_id)).fetchone()
+            return json.loads(row[0]) if row else None
 
     def register_session(self, nonce_hash: str, expires_at: int, now: int) -> None:
         with self._write_lock, self._connect() as connection:

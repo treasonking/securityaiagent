@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { logRequest, type AppConfig } from "./api";
+import Investigation from "./FindingInvestigation";
+import { citedPosition, sameFinding, type Citation, type Scope } from "./investigation.js";
 import { firstFinding, logNotice, restoreLog, selection, type Cursor, type Section } from "./log-selection.js";
 import "./offline-logs.css";
 
@@ -14,7 +16,7 @@ type Finding = {
   current_start?: string; current_end?: string; values: string; limits: string; reason: string; evidence_count: number;
 };
 type Listing = Analysis & { findings: Finding[]; page_size: number };
-type Evidence = Finding & { event_ids: string[]; page: number; page_size: number };
+type Evidence = Finding & Scope & { event_ids: string[]; page: number; page_size: number };
 const sources = { exercise: "혼합 샘플", normal: "정상 샘플", upload: "업로드 파일" };
 const sections = { alerts: "경보", deferred: "판정 보류" };
 const time = (value: string) => value.replace("T", " ").replace(".000000Z", "Z");
@@ -51,14 +53,50 @@ function Pages({ name, page, more, go }: { name: string; page: number; more: boo
   </nav>;
 }
 
-function Details({ cursor, choose }: { cursor: Cursor; choose: (c: Cursor) => void }) {
+type ReviewProps = { cursor: Cursor; choose: (c: Cursor) => void; model: boolean };
+
+function FindingReview({ cursor, choose, model }: ReviewProps) {
+  const [ref, setRef] = useState<Citation | null>(null);
+  const [revision, reload] = useState(0);
+  function cite(next: Citation | null) {
+    setRef(next);
+    if (next && sameFinding(cursor, next)) {
+      choose({ ...cursor, evidencePage: next.page });
+      reload(n => n + 1);
+    }
+  }
+  return <div className="log-stack">
+    <article className="log-pane log-detail" aria-label="판정 상세">
+      <Details cursor={cursor} choose={next => { setRef(null); choose(next); }}
+        citation={ref} revision={revision}/>
+    </article>
+    <Investigation cursor={cursor} model={model} cite={cite}/>
+  </div>;
+}
+
+function Details({ cursor, choose, citation, revision }: Omit<ReviewProps, "model"> & {
+  citation: Citation | null; revision: number;
+}) {
   const { id, section, number, evidencePage } = cursor;
-  const { data: item, fallback } = useRead<Evidence>(`/${id}/${section}/${number}?page=${evidencePage}`);
+  const { data: item, fallback } = useRead<Evidence>(`/${id}/${section}/${number}?page=${evidencePage}`, revision);
+  const selected = item && citedPosition(cursor, item, citation);
+  const target = useRef<HTMLLIElement>(null);
+  const group = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (selected && target.current && group.current) {
+      group.current.open = true;
+      target.current.focus({ preventScroll: true });
+      target.current.scrollIntoView({ block: "center" });
+    }
+  }, [selected, item, citation]);
   if (!item) return fallback;
   const offset = (item.page - 1) * item.page_size;
   return <>
     <div className="log-line"><span className={"log-badge " + section}>{sections[section]} {number}</span>
-      <code>{item.rule_id}</code></div>
+      <code>{item.rule_id}</code>
+      <button className="inv-jump" onClick={() => document.getElementById("inv-input")?.focus()}>
+        {section === "alerts" ? "이 경보 조사" : "이 보류 조사"} ↓
+      </button></div>
     <h3>{item.title}</h3>
     <p className="log-reason">{item.reason}</p>
     <dl>
@@ -68,16 +106,21 @@ function Details({ cursor, choose }: { cursor: Cursor; choose: (c: Cursor) => vo
       <dt>관측값</dt><dd>{item.values}</dd>
       <dt>적용 기준</dt><dd>{item.limits}</dd>
     </dl>
-    <details open className="log-ids">
+    <details open className="log-ids" ref={group}>
       <summary>근거 이벤트 ID · 총 {item.evidence_count.toLocaleString()}개</summary>
-      <ol start={offset + 1}>{item.event_ids.map((value, i) => <li key={i}><code>{value}</code></li>)}</ol>
+      {citation && !selected && <p role="alert">인용과 일치하는 근거를 찾지 못했습니다.</p>}
+      <ol start={offset + 1}>{item.event_ids.map((value, i) => <li key={i}
+        aria-current={selected === i + 1 ? "true" : undefined} tabIndex={-1}
+        ref={selected === i + 1 ? target : null}><code>{value}</code></li>)}</ol>
+      {selected && <div className="log-line"><strong role="status">인용 근거 {offset + selected}번 · {citation?.event_id}</strong>
+        <button onClick={() => document.getElementById("inv-reply")?.focus()}>답변으로 돌아가기</button></div>}
       <Pages name="근거 페이지" page={item.page} more={offset + item.event_ids.length < item.evidence_count}
         go={evidencePage => choose({ ...cursor, evidencePage })}/>
     </details>
   </>;
 }
 
-function Result({ cursor, choose }: { cursor: Cursor; choose: (c: Cursor) => void }) {
+function Result({ cursor, choose, model }: ReviewProps) {
   const { id, section, page, number } = cursor;
   const { data: row, fallback } = useRead<Listing>(`/${id}?section=${section}&page=${page}`);
   if (!row) return fallback;
@@ -113,10 +156,9 @@ function Result({ cursor, choose }: { cursor: Cursor; choose: (c: Cursor) => voi
         <Pages name="결과 페이지" page={page} more={page * row.page_size < s[section]}
           go={p => choose(selection(id, section, p, (p - 1) * row.page_size + 1))}/>
       </div>
-      <article className="log-pane log-detail" aria-label="판정 상세" key={id + section + number}>
-        {row.findings.some(f => f.number === number)
-          ? <Details cursor={cursor} choose={choose}/> : <p>목록에서 결과를 선택하세요.</p>}
-      </article>
+      {row.findings.some(f => f.number === number)
+        ? <FindingReview key={id + section + number} cursor={cursor} choose={choose} model={model}/>
+        : <p>목록에서 결과를 선택하세요.</p>}
     </div>}
   </>;
 }
@@ -207,7 +249,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
         </section>
         {error && <p className="log-alert" role="alert">{error}</p>}
         {busy ? <p role="status">로그를 분석하고 있습니다…</p> :
-          cursor ? <Result cursor={cursor} choose={choose}/> :
+          cursor ? <Result cursor={cursor} choose={choose} model={config.investigation_model}/> :
           <section className="log-empty"><span aria-hidden="true">01 — 03</span><h2>분석할 기록을 선택하세요</h2>
             <p>혼합 샘플을 실행하면 세 가지 경보와 판정 보류의 근거를 살펴볼 수 있습니다.</p>
             <div>파일 또는 샘플 선택　→　결과 확인　→　근거 ID 검토</div>
