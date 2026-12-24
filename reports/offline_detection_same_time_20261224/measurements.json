@@ -1,0 +1,237 @@
+{
+  "run_date_local": "2026-12-24",
+  "parallel_cases": 3,
+  "method": [
+    "One ordered and one file-wide shuffled pass per case, in that order. Three cases ran concurrently on one Windows host. A fresh Python process ran the real offline CLI for each pass.",
+    "Includes startup, CLI analysis, temporary database cleanup, report publication and exit. Excludes log generation and independent verification.",
+    "Peak memory uses PeakWorkingSetSize of the analyzed process. Peak temporary disk uses sampled logical byte lengths for SQLite temporary files plus pending report at the same instant. 50 ms wait requested between samples. Average interval estimated as elapsed time divided by sample count. Excludes the input, completed reports and any files belonging to other processes.",
+    "Ordered evidence arrays compared to fixed ID sequences without materializing the report. Each report pair compared byte by byte. No target or network traffic."
+  ],
+  "verification": {
+    "pytest_passed": 30,
+    "subtests_passed": 8,
+    "failed": 0,
+    "candidate_stdlib_unittest_passed_same_cases": 30,
+    "frontend_build": "passed"
+  },
+  "files_sha256": {
+    "offline_detection/__init__.py": "568d8c4bb5c29b34dc3dbd663d47469a19aa25059e3b029124db792f48232c8d",
+    "offline_detection/__main__.py": "e653324f0218222b3f3bd3b561ba2103c443c575b9b6229e4d11fc639a929a02",
+    "offline_detection/records.py": "a94cfd681403f7e215d7b7849c06d8be9ece6d664626118aad5394868ee8b742",
+    "offline_detection/engine.py": "bc33590c8d60b58b58de74e212fffd47b487288c0c999f5bf35d78bcb5508984",
+    "offline_detection/window.py": "fa86ca7f5814200eff230b8c197b39da0eda8a3b34b0b5e8e5d0a6bf70c004dc",
+    "offline_detection/rules.json": "5624a2cc082d13c64a56cdd8449c360b1f791b4116238cb7ba2703822e374510",
+    "scripts/benchmark_offline_detection.py": "e226843ea2b5f78731f322d76d7db4dc88b0119b8e5be30dfa60712dfab8cfe4",
+    "scripts/benchmark_same_time.py": "b978ba20299d8bf33523e79ea885ec46f11b3bc37741f5a6fd73a46d32efe835",
+    "tests/test_offline_detection.py": "0f22fc524291e9e00bc2de589f4b6fe6f4750447ddf0411584d86e2a5cfb7a1b",
+    "tests/test_offline_detection_independent.py": "264b4df58f93b10653f4551628a30dcad0f1910e571174229ab427cdd7ade4f7",
+    "tests/test_offline_detection_same_time.py": "eaff809e3d5a231de8511a405d87bdcb5a4fd404ce487ff5e32de02620568c7b"
+  },
+  "runs": [
+    {
+      "case": "ports",
+      "rows": 10000000,
+      "timestamp": "2026-01-01T00:00:00.000000Z",
+      "shuffle_seed": 719,
+      "sample_interval_seconds": 0.05,
+      "identical_report_bytes": true,
+      "results": {
+        "ordered": {
+          "seconds": 444.694,
+          "peak_memory_bytes": 25137152,
+          "peak_sqlite_bytes": 1421666636,
+          "peak_staging_bytes": 259715174,
+          "peak_temp_bytes": 1461092686,
+          "samples": 6909,
+          "report_bytes": 260000745,
+          "input_bytes": 1635000001,
+          "input_sha256": "6ae488c2537a7e324fe07ccc1cc5491f3876a77ea7e2e126a53e0d0713d40aa6",
+          "summary": {
+            "accepted": 10000000,
+            "alerts": 1,
+            "alerts_by_rule": {
+              "denied_ports": 1,
+              "login_after_failures": 0,
+              "outbound_spike": 0
+            },
+            "deferred": 0,
+            "excluded": 0,
+            "total_lines": 10000000
+          },
+          "checked_ids": {
+            "event_ids": 10000000
+          },
+          "report_sha256": "2eef3bc48fd39718a45771765b52800294b7b6534c12a1a2b4b8a50723668eba",
+          "elapsed_ms_per_sample": 64.36
+        },
+        "shuffled": {
+          "seconds": 397.952,
+          "peak_memory_bytes": 24805376,
+          "peak_sqlite_bytes": 1421302122,
+          "peak_staging_bytes": 259551114,
+          "peak_temp_bytes": 1460646002,
+          "samples": 6214,
+          "report_bytes": 260000745,
+          "input_bytes": 1635000001,
+          "input_sha256": "8c6b4d5e3beb9ed1f801cfc17b0b2594b40610e2fe8a274987103b02d7bdc850",
+          "summary": {
+            "accepted": 10000000,
+            "alerts": 1,
+            "alerts_by_rule": {
+              "denied_ports": 1,
+              "login_after_failures": 0,
+              "outbound_spike": 0
+            },
+            "deferred": 0,
+            "excluded": 0,
+            "total_lines": 10000000
+          },
+          "checked_ids": {
+            "event_ids": 10000000
+          },
+          "report_sha256": "2eef3bc48fd39718a45771765b52800294b7b6534c12a1a2b4b8a50723668eba",
+          "elapsed_ms_per_sample": 64.04
+        }
+      },
+      "python": "3.12.16",
+      "platform": "win32",
+      "sqlite": "3.55.0"
+    },
+    {
+      "case": "login",
+      "rows": 10000000,
+      "timestamp": "2026-01-01T00:00:00.000000Z",
+      "shuffle_seed": 719,
+      "sample_interval_seconds": 0.05,
+      "identical_report_bytes": true,
+      "results": {
+        "ordered": {
+          "seconds": 327.96,
+          "peak_memory_bytes": 24576000,
+          "peak_sqlite_bytes": 1252799525,
+          "peak_staging_bytes": 0,
+          "peak_temp_bytes": 1252799525,
+          "samples": 5009,
+          "report_bytes": 297,
+          "input_bytes": 1130000000,
+          "input_sha256": "ac93ee8a2ed184962d6d53c4e4158689a908925ab877e5746c6fa5a8c81cc03f",
+          "summary": {
+            "accepted": 10000000,
+            "alerts": 0,
+            "alerts_by_rule": {
+              "denied_ports": 0,
+              "login_after_failures": 0,
+              "outbound_spike": 0
+            },
+            "deferred": 0,
+            "excluded": 0,
+            "total_lines": 10000000
+          },
+          "checked_ids": {},
+          "report_sha256": "457fba1a55a5ff957578ad8550611ccdc465abcb2b1fd35de01bfc6533aec9e3",
+          "elapsed_ms_per_sample": 65.47
+        },
+        "shuffled": {
+          "seconds": 353.616,
+          "peak_memory_bytes": 34643968,
+          "peak_sqlite_bytes": 1252725797,
+          "peak_staging_bytes": 0,
+          "peak_temp_bytes": 1252725797,
+          "samples": 5293,
+          "report_bytes": 297,
+          "input_bytes": 1130000000,
+          "input_sha256": "8a479b0ed8bad0765a0f6368e7cb6a98b19c42710f7dafa54231f62594d6ab8b",
+          "summary": {
+            "accepted": 10000000,
+            "alerts": 0,
+            "alerts_by_rule": {
+              "denied_ports": 0,
+              "login_after_failures": 0,
+              "outbound_spike": 0
+            },
+            "deferred": 0,
+            "excluded": 0,
+            "total_lines": 10000000
+          },
+          "checked_ids": {},
+          "report_sha256": "457fba1a55a5ff957578ad8550611ccdc465abcb2b1fd35de01bfc6533aec9e3",
+          "elapsed_ms_per_sample": 66.81
+        }
+      },
+      "python": "3.12.16",
+      "platform": "win32",
+      "sqlite": "3.55.0"
+    },
+    {
+      "case": "outbound",
+      "rows": 10000000,
+      "timestamp": "2026-01-01T00:00:00.000000Z",
+      "shuffle_seed": 719,
+      "sample_interval_seconds": 0.05,
+      "identical_report_bytes": true,
+      "results": {
+        "ordered": {
+          "seconds": 482.225,
+          "peak_memory_bytes": 24866816,
+          "peak_sqlite_bytes": 1468407371,
+          "peak_staging_bytes": 599730445,
+          "peak_temp_bytes": 1892579861,
+          "samples": 7473,
+          "report_bytes": 600001062,
+          "input_bytes": 1690000000,
+          "input_sha256": "6f8841629595fbef5cd51af1d639b32e1fbb2108f1cb6dfae76fbeb978db32cb",
+          "summary": {
+            "accepted": 10000000,
+            "alerts": 0,
+            "alerts_by_rule": {
+              "denied_ports": 0,
+              "login_after_failures": 0,
+              "outbound_spike": 0
+            },
+            "deferred": 1,
+            "excluded": 0,
+            "total_lines": 10000000
+          },
+          "checked_ids": {
+            "event_ids": 10000000,
+            "current_event_ids": 10000000
+          },
+          "report_sha256": "18c1a05ed83ec3d97096fceb83267db021d8e56864be2d7bcae689983df4a084",
+          "elapsed_ms_per_sample": 64.53
+        },
+        "shuffled": {
+          "seconds": 400.207,
+          "peak_memory_bytes": 24846336,
+          "peak_sqlite_bytes": 1468493387,
+          "peak_staging_bytes": 600001062,
+          "peak_temp_bytes": 1892850478,
+          "samples": 6223,
+          "report_bytes": 600001062,
+          "input_bytes": 1690000000,
+          "input_sha256": "43599855640ddef89db1b2eba2947aa99eb0e466ce02a4045ed7969c0efb5c65",
+          "summary": {
+            "accepted": 10000000,
+            "alerts": 0,
+            "alerts_by_rule": {
+              "denied_ports": 0,
+              "login_after_failures": 0,
+              "outbound_spike": 0
+            },
+            "deferred": 1,
+            "excluded": 0,
+            "total_lines": 10000000
+          },
+          "checked_ids": {
+            "event_ids": 10000000,
+            "current_event_ids": 10000000
+          },
+          "report_sha256": "18c1a05ed83ec3d97096fceb83267db021d8e56864be2d7bcae689983df4a084",
+          "elapsed_ms_per_sample": 64.31
+        }
+      },
+      "python": "3.12.16",
+      "platform": "win32",
+      "sqlite": "3.55.0"
+    }
+  ]
+}

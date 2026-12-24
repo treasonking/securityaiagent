@@ -1,0 +1,8 @@
+{"id":"ok-1","time":"2026-01-01T10:00:00Z","type":"firewall","device":"desk","src_ip":"192.0.2.5","dst_port":443,"action":"allow","bytes_sent":100}
+{"id":"ok-2","time":"2026-01-01T10:00:10Z","type":"auth","account":"reader","result":"failure"}
+{"id":"ok-3","time":"2026-01-01T10:00:13Z","type":"auth","account":"reader","result":"success"}
+{"id":"ok-4","time":"2026-01-01T10:00:15Z","type":"firewall","device":"desk","src_ip":"192.0.2.5","dst_port":80,"action":"deny","bytes_sent":0}
+{"id":"ok-5","time":"2026-01-01T10:00:20Z","type":"firewall","device":"desk","src_ip":"192.0.2.5","dst_port":80,"action":"deny","bytes_sent":0}
+{"id":"ok-6","time":"2026-01-01T10:01:00Z","type":"firewall","device":"desk","src_ip":"192.0.2.5","dst_port":443,"action":"allow","bytes_sent":110}
+{"id":"ok-7","time":"2026-01-01T10:02:00Z","type":"firewall","device":"desk","src_ip":"192.0.2.5","dst_port":443,"action":"allow","bytes_sent":90}
+{"id":"ok-8","time":"2026-01-01T10:03:00Z","type":"firewall","device":"desk","src_ip":"192.0.2.5","dst_port":443,"action":"allow","bytes_sent":115}
