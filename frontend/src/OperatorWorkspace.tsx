@@ -18,7 +18,7 @@ function Policy({ value }: { value: api.Policy }) {
   </section>;
 }
 
-export default function OperatorWorkspace({ onChat, onLogout }: { onChat: () => void; onLogout: () => void }) {
+export default function OperatorWorkspace({ onChat, onLogs, onLogout }: { onChat: () => void; onLogs: () => void; onLogout: () => void }) {
   const [savedOnly,setSavedOnly] = useState<boolean | null>(null);
   const [profiles,setProfiles] = useState<api.Profile[]>([]);
   const [selected,setSelected] = useState('');
@@ -135,7 +135,10 @@ export default function OperatorWorkspace({ onChat, onLogout }: { onChat: () => 
   }
 
   return <main className="operator-shell">
-    <header className="operator-header"><div><p className="eyebrow">OPERATOR WORKSPACE</p><h1>검사 워크스페이스</h1><p>{savedOnly ? '저장된 합성 기록, 새 검사 아님' : '등록 프로필 → 계획 확인 → 실행 → 근거와 재현 보고서'}</p></div><nav>{savedOnly === false && <button onClick={onChat}>기존 시나리오·채팅</button>}<button onClick={onLogout}>로그아웃</button></nav></header>
+    <header className="operator-header"><div><p className="eyebrow">OPERATOR WORKSPACE</p><h1>검사 워크스페이스</h1><p>{savedOnly ? '저장된 합성 기록, 새 검사 아님' : '등록 프로필 → 계획 확인 → 실행 → 근거와 재현 보고서'}</p></div>
+      <nav>{savedOnly === false && <><button onClick={onLogs}>오프라인 로그 분석</button>
+        <button onClick={onChat}>기존 시나리오·채팅</button></>}<button onClick={onLogout}>로그아웃</button></nav>
+    </header>
     <div className="operator-body">
       <aside className="operator-sidebar">{savedOnly === false && <><h2>등록 대상</h2><label>준비된 프로필<select aria-label="검사 프로필" value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);activePlan.current="";sessionStorage.removeItem("operator-plan");setPlan(null);setConfirmed(false);setUncertain(false);}}>{profiles.map(p=><option key={p.profile_id} value={p.profile_id}>{p.name}</option>)}</select></label>
         <label>연결 방식<select aria-label="연결 방식" value={transport} disabled={busy} onChange={e=>{setTransport(e.target.value);activePlan.current="";sessionStorage.removeItem("operator-plan");setPlan(null);setConfirmed(false);setUncertain(false);}}><option value="function">function</option><option value="mcp">MCP</option></select></label>

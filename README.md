@@ -1,5 +1,40 @@
 # SecurityLab AI v1
 
+## 브라우저에서 오프라인 로그 분석
+
+기존 Controller에서는 로그인 후 검사 워크스페이스 또는 채팅 메뉴에서 **오프라인 로그 분석**을 연다. 로그만 검토할 때는 아래 전용 실행기로 같은 화면을 사용할 수 있다. Worker, VM, 모델 키는 필요 없다.
+
+### Windows PowerShell
+
+Python 3.12와 Node.js 22.12 이상을 설치한 뒤 이 브랜치의 저장소 루트에서 실행한다. 처음 준비할 때만 의존성을 설치하고 화면을 빌드한다. 이미 준비된 가상환경은 그대로 사용한다.
+
+```powershell
+if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -3.12 -m venv .venv }
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+시작할 때마다 다음 명령을 실행한다.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m scripts.serve_offline_logs
+```
+
+터미널에서 이번 실행에 사용할 영문·숫자 16~128자 키를 정하고 [로컬 화면](http://127.0.0.1:8766/)에서 같은 키로 로그인한다. 입력 중에는 키가 표시되지 않는다. 종료는 `Ctrl+C`다. 다음 실행 때 키를 새로 정해도 같은 Windows 사용자라면 `%USERPROFILE%\.securityai\offline-logs\history.sqlite3`의 기존 이력을 열 수 있다. 키는 로컬 접속용이며 DB를 암호화하지 않는다.
+
+### 3분 시연
+
+1. **혼합 샘플**을 누른다. 처리 18행, 제외 0행, 경보 3건, 판정 보류 3건을 확인한다. 두 번째 경보에서 `demo-user`의 실패 3회와 마지막 실패 10초 후 성공, 근거 `L1`~`L4`를 살펴본다.
+2. 페이지를 새로고침한다. 같은 분석 ID, 경보 번호와 근거가 복원되는지 확인한다. **정상 샘플**에서는 처리 8행, 경보 0건, 보류 3건이 나온다. 보류를 눌러 기준선이 얼마나 부족한지 확인한다. 경보 0건은 적용한 규칙에 한정된다.
+3. 파일 선택에서 `offline_detection\samples\exercise.jsonl` 한 개를 골라 **파일 분석**을 누른다. 새 분석 ID로 저장된다. 왼쪽 **분석 이력**에서 이전 결과도 열 수 있다. 긴 근거는 상세 영역의 이전·다음 버튼으로 20개씩 읽는다.
+
+UTF-8 JSONL 한 파일의 한도는 5 MiB다. [입력 형식과 CLI](offline_detection/README.md)를 참고한다. 빈 파일이나 모든 행이 잘못된 입력은 **입력 오류**로 구분하고 제외 사유는 처음 10건까지 표시한다. 응답이 끊겼다면 다시 업로드하기 전에 이력을 새로고침한다.
+
+파일은 로그인한 Controller에 전송된다. 서버는 분석 후 임시 사본을 삭제한다. 파일 이름과 본문을 이력에 보관하지 않지만 계정·장비·IP와 근거 이벤트 ID는 결과에 남으므로 비식별 자료만 사용한다. 일반 Controller는 기존 SQLite에 스키마 버전 3의 이력 테이블을 추가한다. 저장 결과만 읽는 전용 데모에서는 업로드가 비활성화된다.
+
+[CLI 대조와 브라우저 검증 기록](reports/offline_log_workspace_20261224/README.md)
+
 ## 오프라인 모의훈련 로그 분석
 
 Python 3.11 이상에서 표준 라이브러리만으로 방화벽·웹 인증 JSONL을 분석한다. [입력 예시, 규칙 설정, 결과 검토 및 테스트](offline_detection/README.md)

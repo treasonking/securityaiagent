@@ -24,7 +24,10 @@ addopts = "-q"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["common*", "controller*", "target*", "verifier*", "worker*"]
+include = ["common*", "controller*", "offline_detection*", "target*", "verifier*", "worker*"]
+
+[tool.setuptools.package-data]
+offline_detection = ["rules.json", "samples/normal.jsonl", "samples/exercise.jsonl"]
 
 [build-system]
 requires = ["setuptools>=80", "wheel"]

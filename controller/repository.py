@@ -6,6 +6,7 @@ import threading
 import uuid
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from itertools import batched
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +94,30 @@ class Repository:
                     revoked_at TEXT,
                     created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS log_analyses (
+                    analysis_id TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    summary_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS log_history ON log_analyses(owner_id, created_at DESC);
+                CREATE TABLE IF NOT EXISTS log_findings (
+                    analysis_id TEXT NOT NULL REFERENCES log_analyses ON DELETE CASCADE,
+                    section TEXT NOT NULL,
+                    number INTEGER NOT NULL,
+                    detail_json TEXT NOT NULL,
+                    PRIMARY KEY (analysis_id, section, number)
+                );
+                CREATE TABLE IF NOT EXISTS log_evidence_pages (
+                    analysis_id TEXT NOT NULL,
+                    section TEXT NOT NULL,
+                    number INTEGER NOT NULL,
+                    page INTEGER NOT NULL,
+                    ids_json TEXT NOT NULL,
+                    PRIMARY KEY (analysis_id, section, number, page),
+                    FOREIGN KEY (analysis_id, section, number)
+                        REFERENCES log_findings ON DELETE CASCADE
+                );
                 """
             )
             connection.execute(
@@ -101,6 +126,60 @@ class Repository:
             connection.execute(
                 "INSERT OR IGNORE INTO schema_version(version, applied_at) VALUES (?, ?)", (2, utc_now())
             )
+            connection.execute(
+                "INSERT OR IGNORE INTO schema_version(version, applied_at) VALUES (?, ?)", (3, utc_now())
+            )
+
+    def save_log_analysis(self, owner: str, summary: dict, findings: Iterator, page_size: int) -> dict:
+        """Publish the summary, findings and all evidence together, or none of them."""
+        analysis_id = "log_" + uuid.uuid4().hex
+        result = dict(summary, analysis_id=analysis_id, created_at=utc_now())
+        with self._write_lock, self._connect() as db:
+            db.execute("INSERT INTO log_analyses VALUES (?, ?, ?, ?)",
+                       (analysis_id, owner, result["created_at"], json.dumps(result)))
+            for section, number, detail, ids in findings:
+                key = (analysis_id, section, number)
+                db.execute("INSERT INTO log_findings VALUES (?, ?, ?, ?)", (*key, "{}"))
+                count = 0
+                for page, group in enumerate(batched(ids, page_size), 1):
+                    db.execute("INSERT INTO log_evidence_pages VALUES (?, ?, ?, ?, ?)",
+                               (*key, page, json.dumps(group)))
+                    count += len(group)
+                if not count:
+                    raise ValueError("missing evidence")
+                db.execute("""UPDATE log_findings SET detail_json=?
+                              WHERE analysis_id=? AND section=? AND number=?""",
+                           (json.dumps(dict(detail, number=number, evidence_count=count)), *key))
+        return result
+
+    def log_history(self, owner: str, offset: int, limit: int) -> list[dict]:
+        with self._connect() as db:
+            rows = db.execute("""SELECT summary_json FROM log_analyses WHERE owner_id=?
+                                 ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?""",
+                              (owner, limit, offset))
+            return [json.loads(row[0]) for row in rows]
+
+    def log_analysis(self, owner: str, analysis_id: str, section: str, offset: int, limit: int):
+        with self._connect() as db:
+            result = db.execute("SELECT summary_json FROM log_analyses WHERE owner_id=? AND analysis_id=?",
+                                (owner, analysis_id)).fetchone()
+            if not result:
+                return None
+            rows = db.execute("""SELECT detail_json FROM log_findings WHERE analysis_id=?
+                                 AND section=? AND number>? ORDER BY number LIMIT ?""",
+                              (analysis_id, section, offset, limit))
+            return {**json.loads(result[0]), "findings": [json.loads(row[0]) for row in rows]}
+
+    def log_finding(self, owner: str, analysis_id: str, section: str, number: int, page: int):
+        with self._connect() as db:
+            row = db.execute("""SELECT detail_json, ids_json FROM log_analyses
+                                JOIN log_findings USING(analysis_id)
+                                JOIN log_evidence_pages USING(analysis_id,section,number)
+                                WHERE owner_id=? AND analysis_id=? AND section=? AND number=? AND page=?""",
+                             (owner, analysis_id, section, number, page)).fetchone()
+            if row:
+                return {**json.loads(row[0]), "event_ids": json.loads(row[1]), "page": page}
+            return None
 
     def register_session(self, nonce_hash: str, expires_at: int, now: int) -> None:
         with self._write_lock, self._connect() as connection:

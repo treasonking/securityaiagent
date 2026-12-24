@@ -21,6 +21,7 @@ import {
 } from "./api";
 import { refreshRunState } from "./run-refresh.js";
 import OperatorWorkspace from './OperatorWorkspace';
+import OfflineLogs from './OfflineLogs';
 
 const terminal = new Set(["COMPLETED", "CANCELLED", "TIMED_OUT", "FAILED", "INTERRUPTED"]);
 const streamEvents = [
@@ -30,6 +31,12 @@ const streamEvents = [
 
 export default function App() {
   const [operatorMode,setOperatorMode] = useState(true);
+  const [logs, setLogs] = useState(() => sessionStorage.getItem("offline-view") === "open");
+  function showLogs(value: boolean) {
+    if (value) sessionStorage.setItem("offline-view", "open");
+    else sessionStorage.removeItem("offline-view");
+    setLogs(value);
+  }
   const [authenticated, setAuthenticated] = useState(false);
   const [accessToken, setAccessToken] = useState("");
   const [config, setConfig] = useState<AppConfig | null>(null);
@@ -59,7 +66,7 @@ export default function App() {
     resizeInput();
     window.addEventListener("resize", resizeInput);
     return () => window.removeEventListener("resize", resizeInput);
-  }, [message, authenticated]);
+  }, [message, authenticated, operatorMode, logs]);
 
   function activateConversation(conversationId: string | null) {
     activeConversationRef.current = conversationId;
@@ -73,7 +80,8 @@ export default function App() {
   }
 
   async function loadWorkspace() {
-    const [nextConfig, nextConversations] = await Promise.all([getConfig(), listConversations()]);
+    const nextConfig = await getConfig();
+    const nextConversations = nextConfig.offline_logs?.standalone ? [] : await listConversations();
     setConfig(nextConfig);
     setConversations(nextConversations);
     activateConversation(activeConversationRef.current ?? nextConversations[0]?.conversation_id ?? null);
@@ -197,6 +205,9 @@ export default function App() {
 
   async function logout() {
     await logoutSession();
+    sessionStorage.removeItem("offline-cursor");
+    showLogs(false);
+    setConfig(null);
     setAuthenticated(false);
     setConversations([]);
     activateConversation(null);
@@ -283,7 +294,16 @@ export default function App() {
     );
   }
 
-  if (operatorMode) return <OperatorWorkspace onChat={()=>setOperatorMode(false)} onLogout={()=>void logout()}/>;
+  if (!config) return <main className="login-shell"><section className="login-card">
+    {error || "화면을 준비하고 있습니다."}
+    {error && <button onClick={() => location.reload()}>새로고침</button>}
+  </section></main>;
+  if (config.offline_logs && (logs || config.offline_logs.standalone)) {
+    return <OfflineLogs config={config.offline_logs} onExit={() => showLogs(false)}
+      onLogout={() => void logout()}/>;
+  }
+  if (operatorMode) return <OperatorWorkspace onChat={()=>setOperatorMode(false)}
+    onLogs={()=>showLogs(true)} onLogout={()=>void logout()}/>;
 
   return (
     <main className="shell">
@@ -295,6 +315,7 @@ export default function App() {
         </div>
         <button className="new-button" onClick={newConversation}>+ 새 대화</button>
         <button className="new-button" onClick={()=>setOperatorMode(true)}>검사 워크스페이스</button>
+        <button className="new-button" onClick={()=>showLogs(true)}>오프라인 로그 분석</button>
         <nav aria-label="대화 이력">
           {conversations.map((conversation) => (
             <button

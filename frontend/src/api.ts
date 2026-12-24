@@ -48,6 +48,7 @@ export type RunState = {
 };
 
 export type AppConfig = {
+  offline_logs: { max_bytes: number; standalone: boolean } | null;
   workflow: string;
   providers: Record<"mock" | "openai", { configured: boolean; verified: boolean }>;
   transports: string[];
@@ -99,6 +100,25 @@ export async function logoutSession(): Promise<void> {
 
 export function writeHeaders(): HeadersInit {
   return { "Content-Type": "application/json", "X-CSRF-Token": csrfToken };
+}
+
+export async function logRequest<T>(path: string, upload?: File | "exercise" | "normal"): Promise<T> {
+  const response = await fetch("/api/offline-logs" + path, {
+    credentials: "same-origin",
+    cache: "no-store",
+    ...(upload !== undefined ? {
+      method: "POST",
+      headers: { ...writeHeaders(), "Content-Type": "application/x-ndjson" },
+      body: typeof upload === "string" ? undefined : upload,
+    } : {}),
+  });
+  if (response.status === 401) throw new Error("로그인 시간이 지났습니다. 페이지를 새로고침하세요.");
+  if (response.status === 413) throw new Error("업로드 한도를 초과했습니다. 더 작은 파일을 선택하세요.");
+  if (response.status === 409) throw new Error("다른 분석이 진행 중입니다. 잠시 후 다시 시도하세요.");
+  if (!response.ok) throw new Error(upload !== undefined
+    ? "분석 요청을 완료하지 못했습니다. 이력을 먼저 확인하세요."
+    : "저장된 결과를 불러오지 못했습니다.");
+  return response.json();
 }
 
 export async function getConfig(): Promise<AppConfig> {
