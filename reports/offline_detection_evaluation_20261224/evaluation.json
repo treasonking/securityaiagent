@@ -1,0 +1,614 @@
+{
+  "reference_sha": "eb30a1fbbc52ab59d80d742e5b4ba44b97b5083a",
+  "fixture_commit": "9ba08f1e8dc3743c9d00ece716d9f0404f298030",
+  "sha256_lf": {
+    "validation/offline_detection/events.jsonl": "3419c9b896262fd03ac5a37c678c4e8d7b6a784334c1e4b19c34f7e5152ae671",
+    "validation/offline_detection/expectations.json": "dad862834408dedefc5a4604ee03526c33676c6a015bf4e13b2d2fb7a032cb4f",
+    "offline_detection/rules.json": "5624a2cc082d13c64a56cdd8449c360b1f791b4116238cb7ba2703822e374510",
+    "offline_detection/__init__.py": "568d8c4bb5c29b34dc3dbd663d47469a19aa25059e3b029124db792f48232c8d",
+    "offline_detection/__main__.py": "e653324f0218222b3f3bd3b561ba2103c443c575b9b6229e4d11fc639a929a02",
+    "offline_detection/engine.py": "bc33590c8d60b58b58de74e212fffd47b487288c0c999f5bf35d78bcb5508984",
+    "offline_detection/records.py": "a94cfd681403f7e215d7b7849c06d8be9ece6d664626118aad5394868ee8b742",
+    "offline_detection/window.py": "fa86ca7f5814200eff230b8c197b39da0eda8a3b34b0b5e8e5d0a6bf70c004dc"
+  },
+  "report_sha256_lf": "375e28f759f32fba77bb0e7d55a308e64a577034e18005a80bacf68678399df8",
+  "config": {
+    "denied_ports": {
+      "window_seconds": 30,
+      "min_distinct_ports": 3
+    },
+    "login_after_failures": {
+      "window_seconds": 60,
+      "min_failures": 3,
+      "success_within_seconds": 10
+    },
+    "outbound_spike": {
+      "bucket_seconds": 60,
+      "history_buckets": 4,
+      "min_samples": 3,
+      "multiplier": 3,
+      "min_bytes": 100
+    }
+  },
+  "summary": {
+    "accepted": 122,
+    "alerts": 14,
+    "alerts_by_rule": {
+      "denied_ports": 5,
+      "login_after_failures": 5,
+      "outbound_spike": 4
+    },
+    "deferred": 34,
+    "excluded": 0,
+    "total_lines": 122
+  },
+  "cases": [
+    {
+      "id": "P01",
+      "rule": "denied_ports",
+      "focus": "P01-3",
+      "expected": "alert",
+      "evidence": [
+        "P01-1",
+        "P01-2",
+        "P01-3"
+      ],
+      "reason": "한 출발지가 0·9·28초에 포트 25·110·143에서 거절됐다. 30초 안에 세 번째 포트에 도달한다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "P01-1",
+          "P01-2",
+          "P01-3"
+        ]
+      ]
+    },
+    {
+      "id": "P02",
+      "rule": "denied_ports",
+      "focus": "P02-3",
+      "expected": "alert",
+      "evidence": [
+        "P02-1",
+        "P02-2",
+        "P02-3"
+      ],
+      "reason": "한 IP에서 0·17·30초에 각각 다른 포트가 거절됐다. 첫 거절이 30초 경계에 포함된다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "P02-1",
+          "P02-2",
+          "P02-3"
+        ]
+      ]
+    },
+    {
+      "id": "P03",
+      "rule": "denied_ports",
+      "focus": "P03-4",
+      "expected": "alert",
+      "evidence": [
+        "P03-1",
+        "P03-3",
+        "P03-4"
+      ],
+      "reason": "A의 포트 139·445·3389 거절 사이에 B의 88 거절이 섞였다. A만 12초 안에 세 포트에 도달한다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "P03-1",
+          "P03-3",
+          "P03-4"
+        ]
+      ]
+    },
+    {
+      "id": "P04",
+      "rule": "denied_ports",
+      "focus": "P04-3",
+      "expected": "alert",
+      "evidence": [
+        "P04-1",
+        "P04-2",
+        "P04-3"
+      ],
+      "reason": "동일한 IPv6 주소의 축약 표기와 전체 표기로 같은 시각에 세 포트가 거절됐다. 출발지 하나로 합쳐야 한다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "P04-1",
+          "P04-2",
+          "P04-3"
+        ]
+      ]
+    },
+    {
+      "id": "P05",
+      "rule": "denied_ports",
+      "focus": "P05-5",
+      "expected": "alert",
+      "evidence": [
+        "P05-2",
+        "P05-3",
+        "P05-4",
+        "P05-5"
+      ],
+      "reason": "0초의 53 거절은 만료됐다. 35·36초에 123을 반복한 뒤 40·50초에 161과 162가 거절돼 세 포트와 네 근거가 남는다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "P05-2",
+          "P05-3",
+          "P05-4",
+          "P05-5"
+        ]
+      ]
+    },
+    {
+      "id": "P06",
+      "rule": "denied_ports",
+      "focus": "P06-2",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "30초 동안 같은 출발지에서 서로 다른 두 포트만 거절됐다. 세 포트 기준에 하나 부족하다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "P07",
+      "rule": "denied_ports",
+      "focus": "P07-3",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "한 IP의 세 거절이 0·15·30.000001초에 발생했다. 세 번째 거절 시 첫 포트가 1마이크로초 차이로 창 밖이다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "P08",
+      "rule": "denied_ports",
+      "focus": "P08-4",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "한 IP에서 네 번 거절됐지만 포트는 67과 68을 두 번씩 반복했다. 종류는 두 개다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "P09",
+      "rule": "denied_ports",
+      "focus": "P09-4",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "서로 다른 두 IP가 각각 두 포트에서 거절됐다. 같은 장비의 기록이라도 출발지 간 거절을 합치면 안 된다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "P10",
+      "rule": "denied_ports",
+      "focus": "P10-4",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "0·5초에 두 포트가 거절되고 40·45초에 다른 두 포트가 거절됐다. 두 묶음이 30초 창에 함께 들어오지 않는다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "A01",
+      "rule": "login_after_failures",
+      "focus": "A01-4",
+      "expected": "alert",
+      "evidence": [
+        "A01-1",
+        "A01-2",
+        "A01-3",
+        "A01-4"
+      ],
+      "reason": "같은 계정이 0·7·18초에 세 번 실패한 뒤 19초에 성공했다. 마지막 실패 1초 뒤의 성공이다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "A01-1",
+          "A01-2",
+          "A01-3",
+          "A01-4"
+        ]
+      ]
+    },
+    {
+      "id": "A02",
+      "rule": "login_after_failures",
+      "focus": "A02-4",
+      "expected": "alert",
+      "evidence": [
+        "A02-1",
+        "A02-2",
+        "A02-3",
+        "A02-4"
+      ],
+      "reason": "0·25·50초에 실패한 계정이 60초에 성공했다. 최초 실패 60초와 마지막 실패 10초의 상한을 모두 포함한다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "A02-1",
+          "A02-2",
+          "A02-3",
+          "A02-4"
+        ]
+      ]
+    },
+    {
+      "id": "A03",
+      "rule": "login_after_failures",
+      "focus": "A03-5",
+      "expected": "alert",
+      "evidence": [
+        "A03-1",
+        "A03-3",
+        "A03-4",
+        "A03-5"
+      ],
+      "reason": "주 계정이 0·6·11초에 실패하고 15초에 성공했다. 3초의 다른 계정 성공은 주 계정의 실패 기록을 지우지 않는다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "A03-1",
+          "A03-3",
+          "A03-4",
+          "A03-5"
+        ]
+      ]
+    },
+    {
+      "id": "A04",
+      "rule": "login_after_failures",
+      "focus": "A04-5",
+      "expected": "alert",
+      "evidence": [
+        "A04-1",
+        "A04-2",
+        "A04-3",
+        "A04-4",
+        "A04-5"
+      ],
+      "reason": "한 계정의 실패 네 번이 0·2·3·8초에 있었고 17.999999초에 성공했다. 마지막 실패와의 간격은 10초보다 1마이크로초 짧다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "A04-1",
+          "A04-2",
+          "A04-3",
+          "A04-4",
+          "A04-5"
+        ]
+      ]
+    },
+    {
+      "id": "A05",
+      "rule": "login_after_failures",
+      "focus": "A05-5",
+      "expected": "alert",
+      "evidence": [
+        "A05-1",
+        "A05-2",
+        "A05-3",
+        "A05-5"
+      ],
+      "reason": "0·1·4초에 이미 세 번 실패했다. 8초의 성공과 추가 실패 중 성공이 먼저 처리되므로 앞선 세 건만 성공 근거가 된다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "A05-1",
+          "A05-2",
+          "A05-3",
+          "A05-5"
+        ]
+      ]
+    },
+    {
+      "id": "A06",
+      "rule": "login_after_failures",
+      "focus": "A06-3",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "실패 두 번 뒤 1초 만에 성공했다. 60초 내 실패 횟수가 세 번에 미달한다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "A07",
+      "rule": "login_after_failures",
+      "focus": "A07-4",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "0·12·20초에 세 번 실패했으나 성공은 30.000001초다. 마지막 실패와의 간격이 10초를 1마이크로초 넘는다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "A08",
+      "rule": "login_after_failures",
+      "focus": "A08-4",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "0·24·55초에 실패하고 60.000001초에 성공했다. 첫 실패가 60초 창에서 제외돼 두 번만 남는다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "A09",
+      "rule": "login_after_failures",
+      "focus": "A09-4",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "주 계정에서 두 번, 다른 계정에서 한 번 실패한 뒤 주 계정이 성공했다. 계정 간 실패 횟수를 합치면 안 된다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "A10",
+      "rule": "login_after_failures",
+      "focus": "A10-4",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "0·2초에 두 번 실패하고 7초에 실패와 성공이 함께 기록됐다. 동시각 성공을 우선하면 그 전에 관측한 실패는 두 건이다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "V01",
+      "rule": "outbound_spike",
+      "focus": "V01-4",
+      "expected": "alert",
+      "evidence": [
+        "V01-1",
+        "V01-2",
+        "V01-3",
+        "V01-4"
+      ],
+      "reason": "같은 장비의 직전 세 분이 90·120·150바이트다. 평균 120의 3배인 360바이트에 정확히 도달했다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "V01-1",
+          "V01-2",
+          "V01-3",
+          "V01-4"
+        ]
+      ]
+    },
+    {
+      "id": "V02",
+      "rule": "outbound_spike",
+      "focus": "V02-4",
+      "expected": "alert",
+      "evidence": [
+        "V02-1",
+        "V02-2",
+        "V02-3",
+        "V02-4"
+      ],
+      "reason": "같은 장비에서 세 분 동안 매분 20바이트씩 보냈다. 현재 100바이트가 평균의 3배를 넘고 최소 전송량과 같다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "V02-1",
+          "V02-2",
+          "V02-3",
+          "V02-4"
+        ]
+      ]
+    },
+    {
+      "id": "V03",
+      "rule": "outbound_spike",
+      "focus": "V03-6",
+      "expected": "alert",
+      "evidence": [
+        "V03-1",
+        "V03-2",
+        "V03-3",
+        "V03-5",
+        "V03-6"
+      ],
+      "reason": "장비 A의 직전 세 분은 매분 70바이트다. 다른 장비 B의 5,000바이트를 빼고도 A의 이번 분 90과 125의 합계가 210을 넘는다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "V03-1",
+          "V03-2",
+          "V03-3",
+          "V03-5",
+          "V03-6"
+        ]
+      ]
+    },
+    {
+      "id": "V04",
+      "rule": "outbound_spike",
+      "focus": "V04-5",
+      "expected": "alert",
+      "evidence": [
+        "V04-1",
+        "V04-2",
+        "V04-3",
+        "V04-4",
+        "V04-5"
+      ],
+      "reason": "직전 네 분이 100·101·100·100바이트다. 평균 100.25의 3배를 올림한 301바이트에 도달한다.",
+      "actual": "alert",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "V04-1",
+          "V04-2",
+          "V04-3",
+          "V04-4",
+          "V04-5"
+        ]
+      ]
+    },
+    {
+      "id": "V05",
+      "rule": "outbound_spike",
+      "focus": "V05-4",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "같은 장비의 직전 세 분이 90·120·150바이트다. 이번 359바이트는 평균의 3배인 360에 1바이트 부족하다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "V06",
+      "rule": "outbound_spike",
+      "focus": "V06-4",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "과거 세 분이 각각 20바이트다. 이번 99바이트는 3배를 넘지만 최소값 100보다 1바이트 적다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "V07",
+      "rule": "outbound_spike",
+      "focus": "V07-5",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "장비 A의 과거 세 분은 매분 100바이트다. 이번 분의 장비 B 900바이트와 장비 A 220바이트는 분리하므로 A는 300 미만이다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "V08",
+      "rule": "outbound_spike",
+      "focus": "V08-5",
+      "expected": "normal",
+      "evidence": [],
+      "reason": "직전 네 분은 100·101·100·100바이트다. 이번 300바이트는 평균의 3배인 300.75를 넘지 못한다.",
+      "actual": "normal",
+      "issues": [],
+      "actual_evidence": []
+    },
+    {
+      "id": "V09",
+      "rule": "outbound_spike",
+      "focus": "V09-3",
+      "expected": "deferred",
+      "evidence": [
+        "V09-1",
+        "V09-2",
+        "V09-3"
+      ],
+      "reason": "신규 장비의 과거 전송량은 두 분간 12·18바이트뿐이다. 이번 9,000바이트가 커도 세 번째 과거 표본이 없다.",
+      "actual": "deferred",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "V09-1",
+          "V09-2",
+          "V09-3"
+        ]
+      ]
+    },
+    {
+      "id": "V10",
+      "rule": "outbound_spike",
+      "focus": "V10-5",
+      "expected": "deferred",
+      "evidence": [
+        "V10-2",
+        "V10-3",
+        "V10-5"
+      ],
+      "reason": "장비 A의 0·2·4분 기록 뒤 5분을 평가한다. 0분은 직전 4분 밖이고 3분 기록은 장비 B의 것이어서 A의 과거 표본은 두 개다.",
+      "actual": "deferred",
+      "issues": [],
+      "actual_evidence": [
+        [
+          "V10-2",
+          "V10-3",
+          "V10-5"
+        ]
+      ]
+    }
+  ],
+  "metrics": {
+    "denied_ports": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "tn": 5,
+      "hold_matches": 0,
+      "hold_expected": 0,
+      "hold_mismatches": 0,
+      "precision": "100.0%",
+      "recall": "100.0%",
+      "hold_match_rate": "산출 불가"
+    },
+    "login_after_failures": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "tn": 5,
+      "hold_matches": 0,
+      "hold_expected": 0,
+      "hold_mismatches": 0,
+      "precision": "100.0%",
+      "recall": "100.0%",
+      "hold_match_rate": "산출 불가"
+    },
+    "outbound_spike": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 4,
+      "hold_matches": 2,
+      "hold_expected": 2,
+      "hold_mismatches": 0,
+      "precision": "100.0%",
+      "recall": "100.0%",
+      "hold_match_rate": "100.0%"
+    },
+    "all": {
+      "tp": 14,
+      "fp": 0,
+      "fn": 0,
+      "tn": 14,
+      "hold_matches": 2,
+      "hold_expected": 2,
+      "hold_mismatches": 0,
+      "precision": "100.0%",
+      "recall": "100.0%",
+      "hold_match_rate": "100.0%"
+    }
+  },
+  "mismatches": 0
+}

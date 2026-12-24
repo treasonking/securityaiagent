@@ -1,0 +1,1466 @@
+{
+  "alerts": [
+    {
+      "criteria": {
+        "min_distinct_ports": 3,
+        "window_seconds": 30
+      },
+      "end": "2026-06-14T05:00:28.000000Z",
+      "event_ids": [
+        "P01-1",
+        "P01-2",
+        "P01-3"
+      ],
+      "observed": {
+        "denials": 3,
+        "distinct_ports": 3,
+        "ports": [
+          25,
+          110,
+          143
+        ],
+        "src_ip": "192.0.2.10"
+      },
+      "rule_id": "denied_ports",
+      "start": "2026-06-14T05:00:00.000000Z"
+    },
+    {
+      "criteria": {
+        "min_distinct_ports": 3,
+        "window_seconds": 30
+      },
+      "end": "2026-06-14T05:10:30.000000Z",
+      "event_ids": [
+        "P02-1",
+        "P02-2",
+        "P02-3"
+      ],
+      "observed": {
+        "denials": 3,
+        "distinct_ports": 3,
+        "ports": [
+          389,
+          636,
+          3268
+        ],
+        "src_ip": "192.0.2.11"
+      },
+      "rule_id": "denied_ports",
+      "start": "2026-06-14T05:10:00.000000Z"
+    },
+    {
+      "criteria": {
+        "min_distinct_ports": 3,
+        "window_seconds": 30
+      },
+      "end": "2026-06-14T05:20:12.000000Z",
+      "event_ids": [
+        "P03-1",
+        "P03-3",
+        "P03-4"
+      ],
+      "observed": {
+        "denials": 3,
+        "distinct_ports": 3,
+        "ports": [
+          139,
+          445,
+          3389
+        ],
+        "src_ip": "192.0.2.12"
+      },
+      "rule_id": "denied_ports",
+      "start": "2026-06-14T05:20:00.000000Z"
+    },
+    {
+      "criteria": {
+        "min_distinct_ports": 3,
+        "window_seconds": 30
+      },
+      "end": "2026-06-14T05:30:00.000000Z",
+      "event_ids": [
+        "P04-1",
+        "P04-2",
+        "P04-3"
+      ],
+      "observed": {
+        "denials": 3,
+        "distinct_ports": 3,
+        "ports": [
+          5900,
+          5901,
+          5902
+        ],
+        "src_ip": "2001:db8::77"
+      },
+      "rule_id": "denied_ports",
+      "start": "2026-06-14T05:30:00.000000Z"
+    },
+    {
+      "criteria": {
+        "min_distinct_ports": 3,
+        "window_seconds": 30
+      },
+      "end": "2026-06-14T05:40:50.000000Z",
+      "event_ids": [
+        "P05-2",
+        "P05-3",
+        "P05-4",
+        "P05-5"
+      ],
+      "observed": {
+        "denials": 4,
+        "distinct_ports": 3,
+        "ports": [
+          123,
+          161,
+          162
+        ],
+        "src_ip": "192.0.2.14"
+      },
+      "rule_id": "denied_ports",
+      "start": "2026-06-14T05:40:35.000000Z"
+    },
+    {
+      "criteria": {
+        "min_failures": 3,
+        "success_within_seconds": 10,
+        "window_seconds": 60
+      },
+      "end": "2026-06-14T06:40:19.000000Z",
+      "event_ids": [
+        "A01-1",
+        "A01-2",
+        "A01-3",
+        "A01-4"
+      ],
+      "observed": {
+        "account": "north-01",
+        "failures": 3,
+        "seconds_since_last_failure": 1.0,
+        "success_id": "A01-4"
+      },
+      "rule_id": "login_after_failures",
+      "start": "2026-06-14T06:40:00.000000Z"
+    },
+    {
+      "criteria": {
+        "min_failures": 3,
+        "success_within_seconds": 10,
+        "window_seconds": 60
+      },
+      "end": "2026-06-14T06:51:00.000000Z",
+      "event_ids": [
+        "A02-1",
+        "A02-2",
+        "A02-3",
+        "A02-4"
+      ],
+      "observed": {
+        "account": "north-02",
+        "failures": 3,
+        "seconds_since_last_failure": 10.0,
+        "success_id": "A02-4"
+      },
+      "rule_id": "login_after_failures",
+      "start": "2026-06-14T06:50:00.000000Z"
+    },
+    {
+      "criteria": {
+        "min_failures": 3,
+        "success_within_seconds": 10,
+        "window_seconds": 60
+      },
+      "end": "2026-06-14T07:00:15.000000Z",
+      "event_ids": [
+        "A03-1",
+        "A03-3",
+        "A03-4",
+        "A03-5"
+      ],
+      "observed": {
+        "account": "north-03",
+        "failures": 3,
+        "seconds_since_last_failure": 4.0,
+        "success_id": "A03-5"
+      },
+      "rule_id": "login_after_failures",
+      "start": "2026-06-14T07:00:00.000000Z"
+    },
+    {
+      "criteria": {
+        "min_failures": 3,
+        "success_within_seconds": 10,
+        "window_seconds": 60
+      },
+      "end": "2026-06-14T07:10:17.999999Z",
+      "event_ids": [
+        "A04-1",
+        "A04-2",
+        "A04-3",
+        "A04-4",
+        "A04-5"
+      ],
+      "observed": {
+        "account": "north-04",
+        "failures": 4,
+        "seconds_since_last_failure": 9.999999,
+        "success_id": "A04-5"
+      },
+      "rule_id": "login_after_failures",
+      "start": "2026-06-14T07:10:00.000000Z"
+    },
+    {
+      "criteria": {
+        "min_failures": 3,
+        "success_within_seconds": 10,
+        "window_seconds": 60
+      },
+      "end": "2026-06-14T07:20:08.000000Z",
+      "event_ids": [
+        "A05-1",
+        "A05-2",
+        "A05-3",
+        "A05-5"
+      ],
+      "observed": {
+        "account": "north-05",
+        "failures": 3,
+        "seconds_since_last_failure": 4.0,
+        "success_id": "A05-5"
+      },
+      "rule_id": "login_after_failures",
+      "start": "2026-06-14T07:20:00.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:23:14.000000Z",
+      "event_ids": [
+        "V01-1",
+        "V01-2",
+        "V01-3",
+        "V01-4"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          90,
+          120,
+          150
+        ],
+        "baseline_samples": 3,
+        "current_bytes": 360,
+        "current_event_ids": [
+          "V01-4"
+        ],
+        "current_first_at": "2026-06-14T08:23:14.000000Z",
+        "current_last_at": "2026-06-14T08:23:14.000000Z",
+        "device": "north-01",
+        "mean_bytes": 120.0,
+        "threshold_bytes": 360
+      },
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:20:04.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:33:01.000000Z",
+      "event_ids": [
+        "V02-1",
+        "V02-2",
+        "V02-3",
+        "V02-4"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          20,
+          20,
+          20
+        ],
+        "baseline_samples": 3,
+        "current_bytes": 100,
+        "current_event_ids": [
+          "V02-4"
+        ],
+        "current_first_at": "2026-06-14T08:33:01.000000Z",
+        "current_last_at": "2026-06-14T08:33:01.000000Z",
+        "device": "north-02",
+        "mean_bytes": 20.0,
+        "threshold_bytes": 100
+      },
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:30:01.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:43:51.000000Z",
+      "event_ids": [
+        "V03-1",
+        "V03-2",
+        "V03-3",
+        "V03-5",
+        "V03-6"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          70,
+          70,
+          70
+        ],
+        "baseline_samples": 3,
+        "current_bytes": 215,
+        "current_event_ids": [
+          "V03-5",
+          "V03-6"
+        ],
+        "current_first_at": "2026-06-14T08:43:17.000000Z",
+        "current_last_at": "2026-06-14T08:43:51.000000Z",
+        "device": "north-03",
+        "mean_bytes": 70.0,
+        "threshold_bytes": 210
+      },
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:40:02.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:54:00.000000Z",
+      "event_ids": [
+        "V04-1",
+        "V04-2",
+        "V04-3",
+        "V04-4",
+        "V04-5"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          100,
+          101,
+          100,
+          100
+        ],
+        "baseline_samples": 4,
+        "current_bytes": 301,
+        "current_event_ids": [
+          "V04-5"
+        ],
+        "current_first_at": "2026-06-14T08:54:00.000000Z",
+        "current_last_at": "2026-06-14T08:54:00.000000Z",
+        "device": "north-04",
+        "mean_bytes": 100.25,
+        "threshold_bytes": 301
+      },
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:50:00.000000Z"
+    }
+  ],
+  "deferred": [
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:20:04.000000Z",
+      "event_ids": [
+        "V01-1"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 90,
+        "current_event_ids": [
+          "V01-1"
+        ],
+        "current_first_at": "2026-06-14T08:20:04.000000Z",
+        "current_last_at": "2026-06-14T08:20:04.000000Z",
+        "device": "north-01",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:20:04.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:21:14.000000Z",
+      "event_ids": [
+        "V01-1",
+        "V01-2"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          90
+        ],
+        "baseline_samples": 1,
+        "current_bytes": 120,
+        "current_event_ids": [
+          "V01-2"
+        ],
+        "current_first_at": "2026-06-14T08:21:14.000000Z",
+        "current_last_at": "2026-06-14T08:21:14.000000Z",
+        "device": "north-01",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:20:04.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:22:02.000000Z",
+      "event_ids": [
+        "V01-1",
+        "V01-2",
+        "V01-3"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          90,
+          120
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 150,
+        "current_event_ids": [
+          "V01-3"
+        ],
+        "current_first_at": "2026-06-14T08:22:02.000000Z",
+        "current_last_at": "2026-06-14T08:22:02.000000Z",
+        "device": "north-01",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:20:04.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:30:01.000000Z",
+      "event_ids": [
+        "V02-1"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 20,
+        "current_event_ids": [
+          "V02-1"
+        ],
+        "current_first_at": "2026-06-14T08:30:01.000000Z",
+        "current_last_at": "2026-06-14T08:30:01.000000Z",
+        "device": "north-02",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:30:01.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:31:01.000000Z",
+      "event_ids": [
+        "V02-1",
+        "V02-2"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          20
+        ],
+        "baseline_samples": 1,
+        "current_bytes": 20,
+        "current_event_ids": [
+          "V02-2"
+        ],
+        "current_first_at": "2026-06-14T08:31:01.000000Z",
+        "current_last_at": "2026-06-14T08:31:01.000000Z",
+        "device": "north-02",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:30:01.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:32:01.000000Z",
+      "event_ids": [
+        "V02-1",
+        "V02-2",
+        "V02-3"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          20,
+          20
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 20,
+        "current_event_ids": [
+          "V02-3"
+        ],
+        "current_first_at": "2026-06-14T08:32:01.000000Z",
+        "current_last_at": "2026-06-14T08:32:01.000000Z",
+        "device": "north-02",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:30:01.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:40:02.000000Z",
+      "event_ids": [
+        "V03-1"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 70,
+        "current_event_ids": [
+          "V03-1"
+        ],
+        "current_first_at": "2026-06-14T08:40:02.000000Z",
+        "current_last_at": "2026-06-14T08:40:02.000000Z",
+        "device": "north-03",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:40:02.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:41:02.000000Z",
+      "event_ids": [
+        "V03-1",
+        "V03-2"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          70
+        ],
+        "baseline_samples": 1,
+        "current_bytes": 70,
+        "current_event_ids": [
+          "V03-2"
+        ],
+        "current_first_at": "2026-06-14T08:41:02.000000Z",
+        "current_last_at": "2026-06-14T08:41:02.000000Z",
+        "device": "north-03",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:40:02.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:42:02.000000Z",
+      "event_ids": [
+        "V03-1",
+        "V03-2",
+        "V03-3"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          70,
+          70
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 70,
+        "current_event_ids": [
+          "V03-3"
+        ],
+        "current_first_at": "2026-06-14T08:42:02.000000Z",
+        "current_last_at": "2026-06-14T08:42:02.000000Z",
+        "device": "north-03",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:40:02.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:43:06.000000Z",
+      "event_ids": [
+        "V03-4"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 5000,
+        "current_event_ids": [
+          "V03-4"
+        ],
+        "current_first_at": "2026-06-14T08:43:06.000000Z",
+        "current_last_at": "2026-06-14T08:43:06.000000Z",
+        "device": "annex-03",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:43:06.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:50:00.000000Z",
+      "event_ids": [
+        "V04-1"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 100,
+        "current_event_ids": [
+          "V04-1"
+        ],
+        "current_first_at": "2026-06-14T08:50:00.000000Z",
+        "current_last_at": "2026-06-14T08:50:00.000000Z",
+        "device": "north-04",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:50:00.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:51:00.000000Z",
+      "event_ids": [
+        "V04-1",
+        "V04-2"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          100
+        ],
+        "baseline_samples": 1,
+        "current_bytes": 101,
+        "current_event_ids": [
+          "V04-2"
+        ],
+        "current_first_at": "2026-06-14T08:51:00.000000Z",
+        "current_last_at": "2026-06-14T08:51:00.000000Z",
+        "device": "north-04",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:50:00.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T08:52:00.000000Z",
+      "event_ids": [
+        "V04-1",
+        "V04-2",
+        "V04-3"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          100,
+          101
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 100,
+        "current_event_ids": [
+          "V04-3"
+        ],
+        "current_first_at": "2026-06-14T08:52:00.000000Z",
+        "current_last_at": "2026-06-14T08:52:00.000000Z",
+        "device": "north-04",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T08:50:00.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:00:04.000000Z",
+      "event_ids": [
+        "V05-1"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 90,
+        "current_event_ids": [
+          "V05-1"
+        ],
+        "current_first_at": "2026-06-14T09:00:04.000000Z",
+        "current_last_at": "2026-06-14T09:00:04.000000Z",
+        "device": "north-05",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:00:04.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:01:14.000000Z",
+      "event_ids": [
+        "V05-1",
+        "V05-2"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          90
+        ],
+        "baseline_samples": 1,
+        "current_bytes": 120,
+        "current_event_ids": [
+          "V05-2"
+        ],
+        "current_first_at": "2026-06-14T09:01:14.000000Z",
+        "current_last_at": "2026-06-14T09:01:14.000000Z",
+        "device": "north-05",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:00:04.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:02:02.000000Z",
+      "event_ids": [
+        "V05-1",
+        "V05-2",
+        "V05-3"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          90,
+          120
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 150,
+        "current_event_ids": [
+          "V05-3"
+        ],
+        "current_first_at": "2026-06-14T09:02:02.000000Z",
+        "current_last_at": "2026-06-14T09:02:02.000000Z",
+        "device": "north-05",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:00:04.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:10:01.000000Z",
+      "event_ids": [
+        "V06-1"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 20,
+        "current_event_ids": [
+          "V06-1"
+        ],
+        "current_first_at": "2026-06-14T09:10:01.000000Z",
+        "current_last_at": "2026-06-14T09:10:01.000000Z",
+        "device": "north-06",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:10:01.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:11:01.000000Z",
+      "event_ids": [
+        "V06-1",
+        "V06-2"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          20
+        ],
+        "baseline_samples": 1,
+        "current_bytes": 20,
+        "current_event_ids": [
+          "V06-2"
+        ],
+        "current_first_at": "2026-06-14T09:11:01.000000Z",
+        "current_last_at": "2026-06-14T09:11:01.000000Z",
+        "device": "north-06",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:10:01.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:12:01.000000Z",
+      "event_ids": [
+        "V06-1",
+        "V06-2",
+        "V06-3"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          20,
+          20
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 20,
+        "current_event_ids": [
+          "V06-3"
+        ],
+        "current_first_at": "2026-06-14T09:12:01.000000Z",
+        "current_last_at": "2026-06-14T09:12:01.000000Z",
+        "device": "north-06",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:10:01.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:20:05.000000Z",
+      "event_ids": [
+        "V07-1"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 100,
+        "current_event_ids": [
+          "V07-1"
+        ],
+        "current_first_at": "2026-06-14T09:20:05.000000Z",
+        "current_last_at": "2026-06-14T09:20:05.000000Z",
+        "device": "north-07",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:20:05.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:21:10.000000Z",
+      "event_ids": [
+        "V07-1",
+        "V07-2"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          100
+        ],
+        "baseline_samples": 1,
+        "current_bytes": 100,
+        "current_event_ids": [
+          "V07-2"
+        ],
+        "current_first_at": "2026-06-14T09:21:10.000000Z",
+        "current_last_at": "2026-06-14T09:21:10.000000Z",
+        "device": "north-07",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:20:05.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:22:05.000000Z",
+      "event_ids": [
+        "V07-1",
+        "V07-2",
+        "V07-3"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          100,
+          100
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 100,
+        "current_event_ids": [
+          "V07-3"
+        ],
+        "current_first_at": "2026-06-14T09:22:05.000000Z",
+        "current_last_at": "2026-06-14T09:22:05.000000Z",
+        "device": "north-07",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:20:05.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:23:09.000000Z",
+      "event_ids": [
+        "V07-4"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 900,
+        "current_event_ids": [
+          "V07-4"
+        ],
+        "current_first_at": "2026-06-14T09:23:09.000000Z",
+        "current_last_at": "2026-06-14T09:23:09.000000Z",
+        "device": "annex-07",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:23:09.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:30:00.000000Z",
+      "event_ids": [
+        "V08-1"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 100,
+        "current_event_ids": [
+          "V08-1"
+        ],
+        "current_first_at": "2026-06-14T09:30:00.000000Z",
+        "current_last_at": "2026-06-14T09:30:00.000000Z",
+        "device": "north-08",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:30:00.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:31:00.000000Z",
+      "event_ids": [
+        "V08-1",
+        "V08-2"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          100
+        ],
+        "baseline_samples": 1,
+        "current_bytes": 101,
+        "current_event_ids": [
+          "V08-2"
+        ],
+        "current_first_at": "2026-06-14T09:31:00.000000Z",
+        "current_last_at": "2026-06-14T09:31:00.000000Z",
+        "device": "north-08",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:30:00.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:32:00.000000Z",
+      "event_ids": [
+        "V08-1",
+        "V08-2",
+        "V08-3"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          100,
+          101
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 100,
+        "current_event_ids": [
+          "V08-3"
+        ],
+        "current_first_at": "2026-06-14T09:32:00.000000Z",
+        "current_last_at": "2026-06-14T09:32:00.000000Z",
+        "device": "north-08",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:30:00.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:40:15.000000Z",
+      "event_ids": [
+        "V09-1"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 12,
+        "current_event_ids": [
+          "V09-1"
+        ],
+        "current_first_at": "2026-06-14T09:40:15.000000Z",
+        "current_last_at": "2026-06-14T09:40:15.000000Z",
+        "device": "north-09",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:40:15.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:41:30.000000Z",
+      "event_ids": [
+        "V09-1",
+        "V09-2"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          12
+        ],
+        "baseline_samples": 1,
+        "current_bytes": 18,
+        "current_event_ids": [
+          "V09-2"
+        ],
+        "current_first_at": "2026-06-14T09:41:30.000000Z",
+        "current_last_at": "2026-06-14T09:41:30.000000Z",
+        "device": "north-09",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:40:15.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:42:19.000000Z",
+      "event_ids": [
+        "V09-1",
+        "V09-2",
+        "V09-3"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          12,
+          18
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 9000,
+        "current_event_ids": [
+          "V09-3"
+        ],
+        "current_first_at": "2026-06-14T09:42:19.000000Z",
+        "current_last_at": "2026-06-14T09:42:19.000000Z",
+        "device": "north-09",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:40:15.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:50:01.000000Z",
+      "event_ids": [
+        "V10-1"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 40,
+        "current_event_ids": [
+          "V10-1"
+        ],
+        "current_first_at": "2026-06-14T09:50:01.000000Z",
+        "current_last_at": "2026-06-14T09:50:01.000000Z",
+        "device": "north-10",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:50:01.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:52:02.000000Z",
+      "event_ids": [
+        "V10-1",
+        "V10-2"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          40
+        ],
+        "baseline_samples": 1,
+        "current_bytes": 55,
+        "current_event_ids": [
+          "V10-2"
+        ],
+        "current_first_at": "2026-06-14T09:52:02.000000Z",
+        "current_last_at": "2026-06-14T09:52:02.000000Z",
+        "device": "north-10",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:50:01.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:53:06.000000Z",
+      "event_ids": [
+        "V10-4"
+      ],
+      "observed": {
+        "baseline_bytes": [],
+        "baseline_samples": 0,
+        "current_bytes": 15,
+        "current_event_ids": [
+          "V10-4"
+        ],
+        "current_first_at": "2026-06-14T09:53:06.000000Z",
+        "current_last_at": "2026-06-14T09:53:06.000000Z",
+        "device": "annex-10",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:53:06.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:54:03.000000Z",
+      "event_ids": [
+        "V10-1",
+        "V10-2",
+        "V10-3"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          40,
+          55
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 65,
+        "current_event_ids": [
+          "V10-3"
+        ],
+        "current_first_at": "2026-06-14T09:54:03.000000Z",
+        "current_last_at": "2026-06-14T09:54:03.000000Z",
+        "device": "north-10",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:50:01.000000Z"
+    },
+    {
+      "criteria": {
+        "bucket_seconds": 60,
+        "history_buckets": 4,
+        "min_bytes": 100,
+        "min_samples": 3,
+        "multiplier": 3
+      },
+      "end": "2026-06-14T09:55:01.000000Z",
+      "event_ids": [
+        "V10-2",
+        "V10-3",
+        "V10-5"
+      ],
+      "observed": {
+        "baseline_bytes": [
+          55,
+          65
+        ],
+        "baseline_samples": 2,
+        "current_bytes": 8888,
+        "current_event_ids": [
+          "V10-5"
+        ],
+        "current_first_at": "2026-06-14T09:55:01.000000Z",
+        "current_last_at": "2026-06-14T09:55:01.000000Z",
+        "device": "north-10",
+        "mean_bytes": null,
+        "threshold_bytes": null
+      },
+      "reason": "판정 보류 · 기준선 표본 부족",
+      "rule_id": "outbound_spike",
+      "start": "2026-06-14T09:52:02.000000Z"
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "accepted": 122,
+    "alerts": 14,
+    "alerts_by_rule": {
+      "denied_ports": 5,
+      "login_after_failures": 5,
+      "outbound_spike": 4
+    },
+    "deferred": 34,
+    "excluded": 0,
+    "total_lines": 122
+  }
+}
