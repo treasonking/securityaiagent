@@ -1,3 +1,15 @@
+export function modelFailure(code) {
+  const message = new Map([
+    ["OPENAI_CONFIGURATION", "서버의 OpenAI 키와 사용자 지정 헤더 설정을 확인하세요."],
+    ["OPENAI_AUTH", "OpenAI 인증에 실패했습니다. 서버의 API 키를 확인하세요."],
+    ["OPENAI_PERMISSION", "서버의 OpenAI 프로젝트와 모델 접근 권한을 확인하세요."],
+    ["OPENAI_MODEL", "서버에 지정한 OpenAI 모델을 사용할 수 없습니다."],
+    ["OPENAI_LIMIT", "OpenAI 요청 한도 또는 사용 가능 잔액을 확인하세요."],
+    ["OPENAI_TIMEOUT", "OpenAI 응답 시간이 초과됐습니다."],
+  ]).get(code) ?? "OpenAI 요청을 완료하지 못했습니다.";
+  return message + " 자동으로 재시도하지 않았습니다. 저장 기록 기반 설명을 사용할 수 있습니다.";
+}
+
 export function sameFinding(cursor, source) {
   return cursor.id === source.analysis_id && cursor.section === source.section && cursor.number === source.number;
 }
