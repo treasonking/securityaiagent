@@ -3,10 +3,12 @@ import asyncio
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 from typing import Literal
 
+import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -100,20 +102,35 @@ def guidance(row, held):
 
 async def model_focus(model_id, payload):
     # Use the Controller's configured Agents SDK without candidate tools, free text or tracing.
-    from agents import Agent, ModelSettings, RunConfig, Runner
+    from agents import Agent, ModelSettings, OpenAIResponsesModel, RunConfig, Runner
+    from openai import APIConnectionError, APIStatusError, AsyncOpenAI
 
-    agent = Agent(
-        name="Saved finding review",
-        instructions=(
-            "Choose a focus for the selected question: reason, evidence or limits. "
-            "Return all and only the given opaque references in their original order."
-        ),
-        model=model_id,
-        model_settings=ModelSettings(store=False),
-        output_type=Emphasis,
-    )
-    result = await Runner.run(agent, json.dumps(payload), max_turns=1,
-                              run_config=RunConfig(tracing_disabled=True))
+    # Keep this client local to the opt-in request. Never inherit another agent's endpoint,
+    # custom headers, redirects or retries. One Runner turn alone does not cap HTTP attempts.
+    if not os.getenv("OPENAI_API_KEY") or os.getenv("OPENAI_CUSTOM_HEADERS"):
+        raise HTTPException(503, "OPENAI_CONFIGURATION")
+    async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as http:
+        client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"], base_url="https://api.openai.com/v1",
+                             max_retries=0, http_client=http)
+        agent = Agent(
+            name="Saved finding review",
+            instructions=(
+                "Choose a focus for the selected question: reason, evidence or limits. "
+                "Return all and only the given opaque references in their original order."
+            ),
+            model=OpenAIResponsesModel(model_id, client),
+            model_settings=ModelSettings(store=False),
+            output_type=Emphasis,
+        )
+        try:
+            result = await Runner.run(agent, json.dumps(payload), max_turns=1,
+                                      run_config=RunConfig(tracing_disabled=True))
+        except APIStatusError as exc:
+            code = {401: "OPENAI_AUTH", 403: "OPENAI_PERMISSION", 404: "OPENAI_MODEL",
+                    429: "OPENAI_LIMIT"}.get(exc.status_code, "OPENAI_SERVICE")
+            raise HTTPException(503, code) from None
+        except APIConnectionError:
+            raise HTTPException(503, "OPENAI_SERVICE") from None
     return Emphasis.model_validate(result.final_output)
 
 
@@ -132,6 +149,10 @@ async def choose_focus(model_id, row, held, request):
         if result.references != refs:
             raise ValueError("unverified references")
         return result.focus
+    except HTTPException:
+        raise
+    except TimeoutError:
+        raise HTTPException(504, "OPENAI_TIMEOUT") from None
     except Exception:
         raise HTTPException(502, "모델 응답이나 인용을 확인할 수 없어 답변을 만들지 않았습니다.") from None
 

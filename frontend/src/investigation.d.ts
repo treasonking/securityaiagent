@@ -1,4 +1,5 @@
 import type { Cursor, Section } from "./log-selection.js";
+export function modelFailure(code: unknown): string;
 
 export type Scope = { analysis_id: string; section: Section; number: number };
 export type Citation = Scope & { page: number; position: number; event_id: string };

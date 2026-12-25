@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { citedPosition, latestRequest, sameFinding } from "../src/investigation.js";
+import { citedPosition, latestRequest, modelFailure, sameFinding } from "../src/investigation.js";
 import { selection, restoreLog } from "../src/log-selection.js";
 
 const first = "log_" + "1".repeat(32);
+
+test("OpenAI failure messages distinguish credentials, limits and timeout without echoing details", () => {
+  assert.match(modelFailure("OPENAI_AUTH"), /API 키/);
+  assert.match(modelFailure("OPENAI_LIMIT"), /한도/);
+  assert.match(modelFailure("OPENAI_TIMEOUT"), /시간/);
+  assert.doesNotMatch(modelFailure("untrusted provider error"), /untrusted|인용/);
+});
 const other = "log_" + "2".repeat(32);
 const cursor = selection(first, "alerts", 1, 2, 2);
 const page = { analysis_id: first, section: "alerts", number: 2, page: 2, event_ids: ["L1", "L2", "L3", "L4"] };
