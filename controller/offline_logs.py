@@ -79,9 +79,9 @@ async def receive(request: Request, path: Path):
         raise HTTPException(400, "업로드가 완료되지 않았습니다.")
 
 
-def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None):
+def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None, *, investigations=None):
     router = APIRouter(prefix="/api/offline-logs")
-    investigations = Investigations(repo, model_id)
+    investigations = investigations or Investigations(repo, model_id)
     gate = asyncio.Lock()
 
     async def submit(user, *, request=None, sample=None):

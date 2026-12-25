@@ -10,3 +10,6 @@ export function latestRequest(): {
   invalidate(): void;
   run<T>(task: () => Promise<T>, accept: (value: T) => void, reject: (error: unknown) => void): Promise<void>;
 };
+
+export function promptCommand(scope: (Scope & {page: number}) | {runs: string[]}, revision: string,
+  method: "records" | "openai", question: string): object;

@@ -191,6 +191,8 @@ def create_app(
         _owner_id: str = Depends(write_owner),
     ) -> dict[str, str]:
         signer.revoke(sl_session)
+        if not settings.saved_results_only:
+            dialogues.discard(sl_session)
         response.delete_cookie("sl_session", path="/")
         return {"status": "logged_out"}
 
@@ -413,7 +415,12 @@ def create_app(
     from controller.workspace_api import attach_workspace
     attach_workspace(app,workspace,owner,write_owner,saved_results_only=settings.saved_results_only)
     if not settings.saved_results_only:
-        attach_log_analysis(app, repo, owner, write_owner, investigation_model)
+        from controller.dialogue_api import attach_dialogues
+        dialogues = attach_dialogues(app, repo, owner, write_owner, investigation_model,
+                                     workspace.reports if workspace is not None else settings.reports_path,
+                                     settings.session_ttl_seconds)
+        attach_log_analysis(app, repo, owner, write_owner, investigation_model,
+                            investigations=dialogues.investigations)
     frontend_dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
     if frontend_dist.exists():
         app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")

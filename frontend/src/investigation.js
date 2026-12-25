@@ -38,3 +38,17 @@ export function latestRequest() {
     },
   };
 }
+
+// Only send coordinates and a server revision. Context and evidence stay server-owned.
+export function promptCommand(scope, revision, method, question) {
+  const text = question.trim();
+  if (!["records", "openai"].includes(method) || !text || !revision) {
+    throw new Error("먼저 현재 대화와 전송 방식을 확인하세요.");
+  }
+  const target = "runs" in scope ? {runs: [...scope.runs]} :
+    {analysis_id: scope.analysis_id, section: scope.section, number: scope.number, page: scope.page};
+  return {
+    action: "ask", scope: target, revision,
+    prompt: {method, question: text, page: target.page ?? 1},
+  };
+}

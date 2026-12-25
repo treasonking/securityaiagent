@@ -110,8 +110,13 @@ export async function investigationRequest<T>(path: string, body?: unknown): Pro
     ...(body === undefined ? {} : { method: "POST", headers: writeHeaders(), body: JSON.stringify(body) }),
   });
   if (response.status === 401) throw new Error("다시 로그인하세요.");
-  if (response.status === 409) throw new Error("메모 또는 답변과 저장된 근거가 일치하지 않습니다. 항목을 다시 확인하세요.");
-  if (response.status === 502) throw new Error("모델 응답 또는 인용 검증에 실패했습니다. 저장 기록 기반 설명을 사용하세요.");
+  if (response.status === 409) {
+    const reason = (await response.json().catch(() => null))?.detail;
+    if (reason === "DIALOGUE_CHANGED") throw new Error("다른 요청 또는 설정 변경이 있습니다. 대화를 다시 조회하세요.");
+    if (reason === "UNSUPPORTED_DETAIL") throw new Error("이 기록의 저장 형식에서는 관측값을 확인할 수 없습니다.");
+    throw new Error("메모 또는 답변과 저장된 근거가 일치하지 않습니다. 항목을 다시 확인하세요.");
+  }
+  if (response.status === 502) throw new Error("모델 응답의 수치·형식·인용을 검증하지 못해 답변을 추가하지 않았습니다.");
   if (response.status === 503 || response.status === 504) {
     const error = await response.json().catch(() => null);
     throw new Error(modelFailure(error?.detail));

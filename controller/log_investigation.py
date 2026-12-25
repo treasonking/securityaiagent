@@ -43,9 +43,22 @@ class Question(BaseModel):
         return value
 
 
+class StoredNarrative(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    text: str = Field(max_length=6000)
+    format: Literal["prose", "table", "sentence"]
+    rows: list[list[str]] = Field(max_length=8)
+    limitation: str = Field(max_length=2000)
+    model: str = Field(max_length=128)
+    context_pairs: int = Field(ge=0, le=8)
+
+
 class Review(Question):
     focus: Focus
     signature: str = Field(pattern=r"^[0-9a-f]{64}$")
+    # An optional signed projection. The server never regenerates model prose on save.
+    narrative: StoredNarrative | None = None
 
 
 class Emphasis(BaseModel):
@@ -110,7 +123,13 @@ def guidance(row, held):
 
 
 async def model_focus(model_id: str | DesktopModel, payload):
-    # Use the Controller's configured Agents SDK without candidate tools, free text or tracing.
+    """Old /ask clients consented only to opaque focus selection."""
+    return await run_structured(model_id, payload, Emphasis,
+        "Choose a focus for the selected question: reason, evidence or limits. "
+        "Return all and only the given opaque references in their original order.")
+
+
+async def run_structured(model_id, payload, schema, instructions, *, output_limit=None):
     from agents import Agent, ModelSettings, OpenAIResponsesModel, RunConfig, Runner
     from openai import APIConnectionError, APIStatusError, AsyncOpenAI
 
@@ -133,16 +152,13 @@ async def model_focus(model_id: str | DesktopModel, payload):
                              max_retries=0, http_client=http)
         agent = Agent(
             name="Saved finding review",
-            instructions=(
-                "Choose a focus for the selected question: reason, evidence or limits. "
-                "Return all and only the given opaque references in their original order."
-            ),
+            instructions=instructions,
             model=OpenAIResponsesModel(model_id, client),
-            model_settings=ModelSettings(store=False),
-            output_type=Emphasis,
+            model_settings=ModelSettings(store=False, max_tokens=output_limit),
+            output_type=schema,
         )
         try:
-            result = await Runner.run(agent, json.dumps(payload), max_turns=1,
+            result = await Runner.run(agent, json.dumps(payload, ensure_ascii=False), max_turns=1,
                                       run_config=RunConfig(tracing_disabled=True))
         except APIStatusError as exc:
             code = {401: "OPENAI_AUTH", 403: "OPENAI_PERMISSION", 404: "OPENAI_MODEL",
@@ -150,7 +166,7 @@ async def model_focus(model_id: str | DesktopModel, payload):
             raise HTTPException(503, code) from None
         except APIConnectionError:
             raise HTTPException(503, "OPENAI_SERVICE") from None
-    return Emphasis.model_validate(result.final_output)
+    return schema.model_validate(result.final_output)
 
 
 async def choose_focus(model_id, row, held, request):
@@ -227,6 +243,8 @@ class Investigations:
     def save(self, owner, key, review):
         def checked(row):
             answer = describe(key, row, review, review.focus)
+            if review.narrative is not None:
+                answer["narrative"] = review.narrative.model_dump()
             if not hmac.compare_digest(self.sign(owner, answer), review.signature):
                 raise HTTPException(409, "확인한 답변 또는 근거가 달라졌습니다. 다시 질문하세요.")
             return hashlib.sha256(canonical(owner, answer)).hexdigest(), answer
