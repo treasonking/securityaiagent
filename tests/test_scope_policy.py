@@ -318,18 +318,52 @@ def test_legacy_report_keeps_absent_policy_metadata():
 
 
 @pytest.mark.parametrize("limit", ["max_response_bytes", "timeout_seconds", "run_timeout_seconds"])
-def test_profile_response_and_time_limits_actually_stop_io(tmp_path, limit):
+def test_profile_response_and_time_limits_actually_stop_io(tmp_path, limit, monkeypatch):
+    # The in-flight case must enter the transport. Windows scheduler jitter can
+    # consume the entire 10 ms while acquiring an uncontended gate. Control
+    # only the worker clock before dispatch. asyncio.timeout still runs live.
+    from types import SimpleNamespace
+    import worker.service
+    import time
+    entered = []
+    if limit == "run_timeout_seconds":
+        clock = SimpleNamespace(monotonic=lambda: 1000.0)
+        monkeypatch.setattr(worker.service, "time", clock)
+
     async def respond(request):
+        entered.append(True)
+        if limit == "run_timeout_seconds":
+            start = time.monotonic()
+            clock.monotonic = lambda: 1000.0 + (time.monotonic() - start)
         if limit != "max_response_bytes":
             await asyncio.sleep(0.1)
+            pytest.fail("the delayed response must be cancelled")
         return httpx.Response(200, content=b"x" * 100, headers={"set-cookie": "lab_session=fake; Path=/"})
     value = 10 if limit == "max_response_bytes" else 0.01
     service, _, _ = service_for(tmp_path, limit_changes={limit: value}, transport=httpx.MockTransport(respond))
     async def go():
         result = await service.start_session("limited", "lab-web", "user-a")
         assert result.error_code == "SCOPE_LIMIT_EXCEEDED"
+        assert entered == [True]
         assert result.scope_policy.effective_limits[limit] == value
         assert result.data["request_count"] == 1
+        assert not (await service.finish_run("limited")).ok
+    asyncio.run(go())
+
+
+def test_expired_run_waiting_for_slot_never_enters_transport(tmp_path):
+    async def unexpected(request):
+        pytest.fail("expired request reached the transport")
+
+    service, _, _ = service_for(tmp_path, limit_changes={"run_timeout_seconds": 0.01},
+                                transport=httpx.MockTransport(unexpected))
+
+    async def go():
+        while not service._http_semaphore.locked():
+            await service._http_semaphore.acquire()
+        result = await service.start_session("limited", "lab-web", "user-a")
+        assert result.error_code == "SCOPE_LIMIT_EXCEEDED"
+        assert result.data["request_count"] == 0
         assert not (await service.finish_run("limited")).ok
     asyncio.run(go())
 

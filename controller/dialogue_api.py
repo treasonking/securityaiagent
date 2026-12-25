@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from controller import integrated
 from controller import assessment_reader as evaluations
 from controller import grounded_answer as llm
 from controller.log_investigation import (
@@ -31,7 +32,7 @@ class LogScope(Strict):
 
 
 class ReportScope(Strict):
-    runs: list[Annotated[str, Field(pattern=r"^run_[0-9a-f]{32}$")]] = Field(min_length=1, max_length=2)
+    runs: list[Annotated[str, Field(pattern=evaluations.RUN_PATTERN)]] = Field(min_length=1, max_length=2)
 
 
 class Choice(Strict):
@@ -39,7 +40,7 @@ class Choice(Strict):
 
 
 class Command(Strict):
-    scope: LogScope | ReportScope
+    scope: LogScope | ReportScope | integrated.Selection
     action: Literal["read", "reset", "ask"]
     prompt: Question | None = None
     revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
@@ -92,6 +93,8 @@ class Dialogues:
         return {"method": state.method, "model": getattr(model, "name", model)}
 
     def read(self, owner, scope):
+        if isinstance(scope, integrated.Selection):
+            return integrated.context(self.investigations.repo, owner, self.reports, scope)
         if isinstance(scope, ReportScope):
             if len(set(scope.runs)) != len(scope.runs):
                 raise HTTPException(422, "DUPLICATE_RUN")
@@ -104,6 +107,8 @@ class Dialogues:
 
     async def respond(self, owner, scope, source, prompt, turns):
         model = self.investigations.model_id
+        if isinstance(scope, integrated.Selection):
+            return await integrated.respond(model, prompt, source, turns)
         cloud = prompt.method == "openai"
         if isinstance(scope, LogScope):
             key = (scope.analysis_id, scope.section, scope.number)
@@ -206,5 +211,6 @@ def attach_dialogues(app, repo, owner, write_owner, model, reports, ttl):
     async def dialogue(request: Request, cmd: Command, user: str = Depends(write_owner)):
         return await service.execute(user, request.cookies["sl_session"], cmd)
 
+    integrated.attach(router, service, owner, write_owner)
     app.include_router(router)
     return service

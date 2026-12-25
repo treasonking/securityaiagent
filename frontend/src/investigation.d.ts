@@ -11,5 +11,5 @@ export function latestRequest(): {
   run<T>(task: () => Promise<T>, accept: (value: T) => void, reject: (error: unknown) => void): Promise<void>;
 };
 
-export function promptCommand(scope: (Scope & {page: number}) | {runs: string[]}, revision: string,
+export function promptCommand(scope: (Scope & {page: number}) | {runs: string[]} | import("./workspace.js").Selection, revision: string,
   method: "records" | "openai", question: string): object;

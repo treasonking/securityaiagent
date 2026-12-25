@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query,
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
+from controller.observations import index
 from controller.log_investigation import Investigations, Question, Review
 from controller.repository import Repository
 from offline_detection.detail import RULES, _explain
@@ -56,7 +57,7 @@ def analyze(repo: Repository, owner: str, path: Path, source: str):
             "status": "completed" if report.summary["accepted"] else "invalid",
             "errors": list(islice(report.rows("errors"), 10)),
         }
-        return repo.save_log_analysis(owner, result, findings(report), PREVIEW)
+        return repo.save_log_analysis(owner, dict(result, indexed=True), findings(report), PREVIEW, index(path))
 
 
 async def receive(request: Request, path: Path):
@@ -90,7 +91,7 @@ def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None
         async with gate:
             try:
                 if sample is not None:
-                    return await run_in_threadpool(analyze, repo, user, SAMPLES[sample], sample)
+                    return await run_in_threadpool(analyze, repo, user, ROOT / "samples/linked.jsonl" if sample == "linked" else SAMPLES[sample], sample)
                 with TemporaryDirectory(prefix="securityai-log-") as folder:
                     path = Path(folder) / "input.jsonl"
                     await receive(request, path)
@@ -108,7 +109,7 @@ def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None
         return await submit(user, request=request)
 
     @router.post("/samples/{name}", status_code=201)
-    async def sample(name: Literal["exercise", "normal"], user: str = Depends(write_owner)):
+    async def sample(name: Literal["exercise", "normal", "linked"], user: str = Depends(write_owner)):
         return await submit(user, sample=name)
 
     @router.get("")

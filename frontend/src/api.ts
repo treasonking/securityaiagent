@@ -125,7 +125,7 @@ export async function investigationRequest<T>(path: string, body?: unknown): Pro
   return response.json();
 }
 
-export async function logRequest<T>(path: string, upload?: File | "exercise" | "normal"): Promise<T> {
+export async function logRequest<T>(path: string, upload?: File | "exercise" | "normal" | "linked"): Promise<T> {
   const response = await fetch("/api/offline-logs" + path, {
     credentials: "same-origin",
     cache: "no-store",

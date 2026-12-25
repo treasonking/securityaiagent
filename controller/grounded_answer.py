@@ -33,6 +33,7 @@ For one sentence avoid repeating a long rule. Use Korean, common defensive acron
 Never include ASCII identifiers, code, named accounts, addresses or event names.
 Never change a fact's meaning or add a new value or unit. Use only the references array for
 citations. Copy ALL temporary references exactly once, in order. No references in the prose.
+For workspace, select the relevant named read-only views by citing their {{key}}. Never invent tools.
 Return a brief uncertainty statement in limitation. For a single sentence this is metadata.
 """
 
@@ -162,8 +163,8 @@ def validate(result, payload):
     if result.format == "sentence" and not re.fullmatch(r"[^.!?。\n]+[.!?。]?", result.text.strip()):
         raise ValueError("sentence")
     requested = payload["question"].strip().rstrip(".!?")
-    if (requested.endswith(("표로 정리해줘", "표로 보여줘")) and not table
-            or requested.endswith(("한 문장으로 요약해줘", "한 문장으로 설명해줘")) and result.format != "sentence"):
+    if (requested.endswith(("표로 정리해줘", "표로 보여줘", "표로 바꿔줘")) and not table
+            or requested.endswith(("한 문장으로 요약해줘", "한 문장으로 설명해줘", "한 문장으로 정리해줘")) and result.format != "sentence"):
         raise ValueError("requested format")
     used = set()
 
@@ -185,7 +186,8 @@ def validate(result, payload):
     rows = [[render(row.label), render(row.explanation)] for row in result.rows]
     if not used or not ({"A", "B"} & payload["facts"].keys()) <= used:
         raise ValueError("missing facts")
-    return {"format": result.format, "text": text, "rows": rows, "limitation": render(result.limitation)}
+    chosen = {"selected": sorted(used)} if payload.get("scope") == "workspace" else {}
+    return {**chosen, "format": result.format, "text": text, "rows": rows, "limitation": render(result.limitation)}
 
 
 async def generate(model, question, facts, kind, count, turns):

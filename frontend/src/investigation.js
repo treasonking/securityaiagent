@@ -45,7 +45,7 @@ export function promptCommand(scope, revision, method, question) {
   if (!["records", "openai"].includes(method) || !text || !revision) {
     throw new Error("먼저 현재 대화와 전송 방식을 확인하세요.");
   }
-  const target = "runs" in scope ? {runs: [...scope.runs]} :
+  const target = scope.workspace === true ? {...scope, runs:[...scope.runs]} : "runs" in scope ? {runs: [...scope.runs]} :
     {analysis_id: scope.analysis_id, section: scope.section, number: scope.number, page: scope.page};
   return {
     action: "ask", scope: target, revision,
