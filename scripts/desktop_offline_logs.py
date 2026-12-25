@@ -38,6 +38,7 @@ class LocalServer(threading.Thread):
     def run(self):
         try:
             import uvicorn
+            from scripts.desktop_openai import load_model
             from scripts.serve_offline_logs import HOST, PORT, offline_app
 
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -50,7 +51,7 @@ class LocalServer(threading.Thread):
                     return
                 if self.stopping.is_set():
                     return
-                app = offline_app(self.directory, self.token)
+                app = offline_app(self.directory, self.token, desktop_model=load_model(self.directory))
                 config = uvicorn.Config(app, host=HOST, port=PORT, log_config=None,
                                         access_log=False, proxy_headers=False)
                 self.server = uvicorn.Server(config)

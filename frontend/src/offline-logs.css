@@ -91,6 +91,11 @@
 .inv-panel form { display: flex; gap: 8px; margin-bottom: 6px; }
 .inv-panel input[type=text] { background: #fafcfb; color: inherit; flex: 1; min-width: 0; padding: 10px; border: 1px solid #a5bcb1; border-radius: 8px; scroll-margin: 120px; }
 .inv-panel .inv-opt { display: block; padding: 5px 0; font-size: 12px; }
+.inv-method { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 12px 0 6px; background: #eef4f0; border-radius: 11px; }
+.inv-method button { flex: 1 1 auto; color: #40584c; background: transparent; border-color: transparent; overflow-wrap: anywhere; }
+.inv-method button[aria-pressed=true], .inv-method button[aria-pressed=true]:hover:not(:disabled) { color: white; background: #106448; }
+.inv-method button:last-child[aria-pressed=true] { background: #254c83; }
+.inv-method + small { display: block; color: #40584c; }
 .inv-question { font-weight: 650; margin: 16px 0 10px auto; background: #e9f0fc; color: #274468; width: fit-content; max-width: 95%; padding: 8px 13px; border-radius: 10px 10px 2px 10px; }
 .inv-answer { border-left: 3px solid #55987c; padding: 3px 0 3px 14px; }
 .inv-answer .inv-lead { font-size: 14px; font-weight: 650; margin: 4px 0; }

@@ -19,6 +19,7 @@ from common.sanitize import redact_text
 from common.schemas import Evidence, OfflineVerificationImport, RunReport, RunStatus, Verdict
 from controller.auth import SessionSigner
 from controller.engine import RunEngine
+from controller.log_investigation import DesktopModel
 from controller.manager import ManagerSettings, RunManager
 from controller.offline_logs import MAX_BYTES, attach_log_analysis
 from controller.reporting import ReportWriter
@@ -77,6 +78,7 @@ def create_app(
     clients: dict[str, ToolClient],
     repository: Repository | None = None,
     workspace=None,
+    desktop_model: DesktopModel | None = None,
 ) -> FastAPI:
     repo = repository or Repository(settings.database_path)
     repo.interrupt_unfinished_runs()
@@ -201,8 +203,10 @@ def create_app(
             "phase_2": {"nmap": "not_implemented", "playwright": "not_implemented"},
         }
 
-    investigation_model = (settings.model_id if settings.openai_configured
-                           and not settings.offline_logs_only else None)
+    investigation_model = settings.model_id if settings.openai_configured else None
+    if settings.offline_logs_only:
+        # Never enable regular chat providers or inherit a machine key on the desktop.
+        investigation_model = desktop_model
 
     @app.get("/api/config")
     async def config(_owner_id: str = Depends(owner)) -> dict[str, object]:
@@ -211,6 +215,7 @@ def create_app(
             "offline_logs": None if settings.saved_results_only else {
                 "max_bytes": MAX_BYTES, "standalone": settings.offline_logs_only,
                 "investigation_model": bool(investigation_model),
+                "desktop_model": desktop_model.name if settings.offline_logs_only and desktop_model else None,
             },
             "providers": {
                 "mock": {"configured": True, "verified": True},

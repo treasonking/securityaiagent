@@ -14,7 +14,7 @@ type Answer = Scope & {
 type Preview = { answer: Answer; review?: object };
 type Note = { note_id: string; saved_at: string; question: string };
 type Notebook = { items: Note[]; has_more: boolean };
-type Props = { cursor: Cursor; model: boolean; cite: (ref: Citation | null) => void };
+type Props = { cursor: Cursor; model: boolean | string; cite: (ref: Citation | null) => void };
 
 const suggestions = ["왜 경보가 떴어?", "어떤 근거가 있어?", "이 기록으로 무엇까지 판단할 수 있어?"];
 const errorText = (err: unknown) => err instanceof Error && !(err instanceof TypeError)
@@ -65,6 +65,7 @@ export default function Investigation({ cursor, model, cite }: Props) {
   const reply = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => gate.invalidate(), [gate]);
+  useEffect(() => { setExternal(false); }, [evidencePage]);
   useEffect(() => {
     let active = true;
     setLoadError("");
@@ -111,6 +112,7 @@ export default function Investigation({ cursor, model, cite }: Props) {
   }
   function save() {
     if (busy || !preview?.review) return;
+    setExternal(false);
     setBusy("save");
     setError("");
     void gate.run(() => investigationRequest(base + "/notes", preview.review), () => {
@@ -121,6 +123,7 @@ export default function Investigation({ cursor, model, cite }: Props) {
   }
   function reopen(note: Note) {
     if (busy) return;
+    setExternal(false);
     setPreview(undefined);
     cite(null);
     setBusy("read");
@@ -133,6 +136,17 @@ export default function Investigation({ cursor, model, cite }: Props) {
       <h3>{section === "alerts" ? "이 경보 조사" : "이 보류 조사"}</h3>
       <small>{section === "alerts" ? "경보" : "판정 보류"} {number} · 근거 {evidencePage}쪽</small>
     </div>
+    {typeof model === "string" && <>
+      <div className="inv-method" role="group" aria-label="다음 질문의 설명 방식">
+        <button type="button" aria-pressed={!external} disabled={!!busy}
+          onClick={() => setExternal(false)}>오프라인 · 기본</button>
+        <button type="button" aria-pressed={external} disabled={!!busy}
+          onClick={() => setExternal(true)}>OpenAI · {model}</button>
+      </div>
+      <small>{external
+        ? "다음 질문 한 번만 유료 호출합니다. 질문 유형·보류 여부·근거 수·임시 참조만 전송합니다."
+        : "저장 기록으로 설명합니다. OpenAI를 선택하면 다음 한 질문의 설명 초점만 정합니다."}</small>
+    </>}
     <div className="inv-prompts">
       {suggestions.map((q, i) => {
         const text = section === "deferred" && i === 0 ? "왜 판정이 보류됐어?" : q;
@@ -143,11 +157,13 @@ export default function Investigation({ cursor, model, cite }: Props) {
       <input id="inv-input" type="text" value={question} maxLength={500} disabled={!!busy}
         aria-label="직접 질문" placeholder="선택한 기록에 대해 질문하세요" autoComplete="off"
         onChange={event => setQuestion(event.target.value)}/>
-      <button className="inv-primary" disabled={!!busy || !question.trim()}>질문하기</button>
+      <button className="inv-primary" disabled={!!busy || !question.trim()}>
+        {external ? "OpenAI로 질문하기" : "질문하기"}</button>
     </form>
-    {model && <label className="inv-opt"><input type="checkbox" checked={external} disabled={!!busy}
+    {model === true && <label className="inv-opt"><input type="checkbox" checked={external} disabled={!!busy}
       onChange={e => setExternal(e.target.checked)}/> 다음 질문만 OpenAI로 설명 초점 선택 · 유형, 수치와 임시 참조 전송</label>}
-    <small>{external ? "다음 질문에만 모델 사용" : "기본 방식은 저장 기록 기반 설명"} · 질문에 비밀정보를 넣지 마세요.</small>
+    <small>{typeof model !== "string" && (external ? "다음 질문에만 모델 사용 · " : "기본 방식은 저장 기록 기반 설명 · ")}
+      질문에 비밀정보를 넣지 마세요.</small>
     {busy && <p role="status">{busy === "model" ? "OpenAI에 설명 초점만 요청 중…" :
       busy === "save" ? "저장 중…" : "기록을 확인하고 있습니다…"}</p>}
     {error && <p role="alert" className="log-alert">{error}</p>}

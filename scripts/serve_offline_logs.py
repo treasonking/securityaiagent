@@ -1,4 +1,4 @@
-"""Run the existing Controller and built UI on loopback without a Worker or model."""
+"""Run the loopback Controller with no Worker. The CLI stays offline."""
 
 import secrets
 from getpass import getpass
@@ -7,18 +7,19 @@ from pathlib import Path
 import uvicorn
 
 from controller.api import AppSettings, create_app
+from controller.log_investigation import DesktopModel
 
 HOST, PORT = "127.0.0.1", 8766
 ORIGIN = f"http://{HOST}:{PORT}"
 
 
-def offline_app(directory: Path, token: str):
+def offline_app(directory: Path, token: str, *, desktop_model: DesktopModel | None = None):
     return create_app(settings=AppSettings(
         database_path=directory / "history.sqlite3", reports_path=directory / "reports",
         session_secret=secrets.token_hex(32), access_token=token,
         allowed_origins=frozenset({ORIGIN}), allowed_hosts=frozenset({HOST}),
         allowed_clients=frozenset({HOST}), offline_logs_only=True,
-    ), clients={})
+    ), clients={}, desktop_model=desktop_model)
 
 
 def main():
