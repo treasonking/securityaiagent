@@ -6,6 +6,8 @@ import json
 import os
 import re
 import secrets
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Literal
 
 import httpx
@@ -16,6 +18,13 @@ from offline_detection.report_reader import PREVIEW
 
 Mode = Literal["records", "openai"]
 Focus = Literal["reason", "evidence", "limits"]
+
+
+@dataclass(frozen=True)
+class DesktopModel:
+    """A server-owned model and a lazy key reader for the Windows shortcut only."""
+    name: str
+    read_key: Callable[[], str] = field(repr=False)
 
 
 class Question(BaseModel):
@@ -100,17 +109,27 @@ def guidance(row, held):
     raise HTTPException(409, "지원하는 저장 규칙을 확인할 수 없습니다.")
 
 
-async def model_focus(model_id, payload):
+async def model_focus(model_id: str | DesktopModel, payload):
     # Use the Controller's configured Agents SDK without candidate tools, free text or tracing.
     from agents import Agent, ModelSettings, OpenAIResponsesModel, RunConfig, Runner
     from openai import APIConnectionError, APIStatusError, AsyncOpenAI
 
     # Keep this client local to the opt-in request. Never inherit another agent's endpoint,
     # custom headers, redirects or retries. One Runner turn alone does not cap HTTP attempts.
-    if not os.getenv("OPENAI_API_KEY") or os.getenv("OPENAI_CUSTOM_HEADERS"):
+    if os.getenv("OPENAI_CUSTOM_HEADERS"):
+        raise HTTPException(503, "OPENAI_CONFIGURATION")
+    if isinstance(model_id, DesktopModel):
+        try:
+            key = model_id.read_key()
+        except (OSError, ValueError):
+            raise HTTPException(503, "OPENAI_CONFIGURATION") from None
+        model_id = model_id.name
+    else:
+        key = os.getenv("OPENAI_API_KEY")
+    if not key:
         raise HTTPException(503, "OPENAI_CONFIGURATION")
     async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as http:
-        client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"], base_url="https://api.openai.com/v1",
+        client = AsyncOpenAI(api_key=key, base_url="https://api.openai.com/v1",
                              max_retries=0, http_client=http)
         agent = Agent(
             name="Saved finding review",

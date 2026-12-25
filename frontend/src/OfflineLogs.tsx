@@ -53,7 +53,7 @@ function Pages({ name, page, more, go }: { name: string; page: number; more: boo
   </nav>;
 }
 
-type ReviewProps = { cursor: Cursor; choose: (c: Cursor) => void; model: boolean };
+type ReviewProps = { cursor: Cursor; choose: (c: Cursor) => void; model: boolean | string };
 
 function FindingReview({ cursor, choose, model }: ReviewProps) {
   const [ref, setRef] = useState<Citation | null>(null);
@@ -249,7 +249,8 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
         </section>
         {error && <p className="log-alert" role="alert">{error}</p>}
         {busy ? <p role="status">로그를 분석하고 있습니다…</p> :
-          cursor ? <Result cursor={cursor} choose={choose} model={config.investigation_model}/> :
+          cursor ? <Result cursor={cursor} choose={choose}
+            model={config.investigation_model && (config.desktop_model || true)}/> :
           <section className="log-empty"><span aria-hidden="true">01 — 03</span><h2>분석할 기록을 선택하세요</h2>
             <p>혼합 샘플을 실행하면 세 가지 경보와 판정 보류의 근거를 살펴볼 수 있습니다.</p>
             <div>파일 또는 샘플 선택　→　결과 확인　→　근거 ID 검토</div>
