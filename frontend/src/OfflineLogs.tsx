@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { logRequest, type AppConfig } from "./api";
+import { areas, type Area, ModelBar, ReportPicker, useAssistant } from "./Assistant";
 import Investigation from "./FindingInvestigation";
 import { citedPosition, sameFinding, type Citation, type Scope } from "./investigation.js";
 import { firstFinding, logNotice, restoreLog, selection, type Cursor, type Section } from "./log-selection.js";
@@ -53,9 +54,10 @@ function Pages({ name, page, more, go }: { name: string; page: number; more: boo
   </nav>;
 }
 
-type ReviewProps = { cursor: Cursor; choose: (c: Cursor) => void; model: boolean };
+type ReviewProps = { cursor: Cursor; choose: (c: Cursor) => void; };
 
-function FindingReview({ cursor, choose, model }: ReviewProps) {
+function FindingReview({ cursor, choose }: ReviewProps) {
+  const {area} = useAssistant();
   const [ref, setRef] = useState<Citation | null>(null);
   const [revision, reload] = useState(0);
   function cite(next: Citation | null) {
@@ -65,16 +67,19 @@ function FindingReview({ cursor, choose, model }: ReviewProps) {
       reload(n => n + 1);
     }
   }
-  return <div className="log-stack">
-    <article className="log-pane log-detail" aria-label="판정 상세">
+  const detail = <article className="log-pane log-detail" aria-label="판정 상세">
       <Details cursor={cursor} choose={next => { setRef(null); choose(next); }}
         citation={ref} revision={revision}/>
-    </article>
-    <Investigation cursor={cursor} model={model} cite={cite}/>
+    </article>;
+  return <div className="log-stack">
+    {area === "chat" ? <details className="ai-context" open={!!ref}>
+      <summary>선택한 항목의 관측·근거 열기</summary>{detail}
+    </details> : detail}
+    <Investigation key={cursor.evidencePage} cursor={cursor} cite={cite}/>
   </div>;
 }
 
-function Details({ cursor, choose, citation, revision }: Omit<ReviewProps, "model"> & {
+function Details({ cursor, choose, citation, revision }: ReviewProps & {
   citation: Citation | null; revision: number;
 }) {
   const { id, section, number, evidencePage } = cursor;
@@ -120,26 +125,36 @@ function Details({ cursor, choose, citation, revision }: Omit<ReviewProps, "mode
   </>;
 }
 
-function Result({ cursor, choose, model }: ReviewProps) {
+function Result({ cursor, choose }: ReviewProps) {
+  const { area, navigate } = useAssistant();
   const { id, section, page, number } = cursor;
   const { data: row, fallback } = useRead<Listing>(`/${id}?section=${section}&page=${page}`);
   if (!row) return fallback;
   const s = row.summary;
   const notice = logNotice(row);
+  const current = row.findings.find(item => item.number === number);
   return <>
     <div className="log-line log-context">
       <strong>{sources[row.source]} · {date(row.created_at)}</strong><code>{id}</code>
     </div>
-    <div className="log-stats">
+    {area === "logs" && <div className="log-stats">
       {([["처리 행", s.accepted], ["제외 행", s.excluded], ["경보", s.alerts], ["판정 보류", s.deferred]] as const)
         .map(([label, count]) => <div key={label}><span>{label}</span><strong>{count.toLocaleString()}</strong></div>)}
-    </div>
+    </div>}
     {notice && <p className={row.status === "invalid" ? "log-alert" : "log-reason"} role="status">{notice}</p>}
     {row.errors.length > 0 && <details className="log-errors" open={row.status === "invalid"}>
       <summary>제외 사유 · {s.excluded}건 중 {row.errors.length}건 표시</summary>
       {row.errors.map(e => <p key={e.line}>{e.line}행 · {e.reason}</p>)}
     </details>}
-    {row.status === "completed" && (s.alerts > 0 || s.deferred > 0) && <div className="log-review">
+    {area === "incident" && current && <div className="ai-incident">
+      <strong>조사 대상 · {current.subject}</strong>
+      <span>{sections[section]} {number}　/　{current.title}</span>
+      <button onClick={() => navigate("chat")}>이 항목으로 대화 →</button>
+    </div>}
+    {area !== "logs" && !row.findings.length &&
+      <button onClick={() => navigate("logs")}>다른 분석 선택</button>}
+    {row.status === "completed" && (s.alerts > 0 || s.deferred > 0) &&
+    <div className={area === "chat" ? "log-review ai-conversation" : "log-review"}>
       <div className="log-pane">
         <nav aria-label="판정 구분" className="log-tabs">
           {(["alerts", "deferred"] as Section[]).map(k => <button key={k} aria-pressed={section === k}
@@ -156,8 +171,8 @@ function Result({ cursor, choose, model }: ReviewProps) {
         <Pages name="결과 페이지" page={page} more={page * row.page_size < s[section]}
           go={p => choose(selection(id, section, p, (p - 1) * row.page_size + 1))}/>
       </div>
-      {row.findings.some(f => f.number === number)
-        ? <FindingReview key={id + section + number} cursor={cursor} choose={choose} model={model}/>
+      {current
+        ? <FindingReview key={id + section + number} cursor={cursor} choose={choose}/>
         : <p>목록에서 결과를 선택하세요.</p>}
     </div>}
   </>;
@@ -174,6 +189,15 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const history = useRead<{ items: Analysis[]; has_more: boolean }>(`?page=${page}`, revision);
+  const [area, setArea] = useState<Area>("logs");
+  const [runs, setRuns] = useState<string[]>([]);
+  const [source, setSource] = useState<"evaluations" | "findings">("findings");
+  const evaluation = area === "reports" || (area === "chat" && source === "evaluations");
+  function navigate(next: Area) {
+    if (next !== "chat") setSource(next === "reports" ? "evaluations" : "findings");
+    setArea(next);
+    document.querySelector(".log-main")?.scrollTo(0, 0);
+  }
   const max = config.max_bytes / 1048576;
 
   function choose(next: Cursor | null) {
@@ -213,12 +237,20 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
         <path d="M18 2 32 8v10c0 8-7 13-14 16C11 31 4 26 4 18V8Z" stroke="currentColor" strokeWidth="2"/>
         <path d="M8 18h5l3-7 4 13 3-6h5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
       </svg>SecurityLab</div>
+      <nav className="ai-nav" aria-label="작업 영역">
+        {(Object.keys(areas) as Area[]).map((a, i) => <button key={a} disabled={busy}
+          aria-current={area === a ? "page" : undefined} onClick={() => navigate(a)}>
+          <span>0{i + 1}</span>{areas[a]}</button>)}
+      </nav>
       <div className="log-line"><h2>분석 이력</h2>
         <button disabled={busy} onClick={() => {setPage(1);refresh(v => v + 1);}}>새로고침</button></div>
       <nav aria-label="분석 이력" className="log-history">
         {!history.data ? history.fallback : history.data.items.length === 0 ? <p>아직 저장된 분석이 없습니다.</p> :
           history.data.items.map(row => <button key={row.analysis_id} disabled={busy}
-            aria-pressed={cursor?.id === row.analysis_id} onClick={() => choose(firstFinding(row))}>
+            aria-pressed={!evaluation && cursor?.id === row.analysis_id} onClick={() => {
+              if (evaluation) navigate("incident");
+              choose(firstFinding(row));
+            }}>
             <strong>{sources[row.source]} · {row.status === "invalid" ? "입력 오류" : "경보 " + row.summary.alerts}</strong>
             <small>{date(row.created_at)} · {row.analysis_id.slice(-6)}</small>
           </button>)}
@@ -231,9 +263,18 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
     </aside>
     <section className="log-main">
       <div className="log-wrap">
-        <header><p className="eyebrow">OFFLINE ANALYSIS</p><h1>오프라인 로그 분석</h1>
-          <p>방화벽 흐름과 인증 기록을 분석합니다. 서버의 임시 사본은 삭제하고 분석 결과와 근거 ID를 이력에 저장합니다.</p></header>
-        <section className="log-import" aria-label="분석 입력">
+        <ModelBar area={area} navigate={navigate}>
+        <header><p className="eyebrow">SECURITYLAB　 /　 {evaluation ? "SAVED EVALUATIONS" : "LOG INVESTIGATION"}</p>
+          <h1>{areas[area]}</h1>
+          {area === "chat" && <nav className="ai-source" aria-label="대화 근거 선택">
+            <button aria-pressed={!evaluation} onClick={() => setSource("findings")}>로그 경보·보류</button>
+            <button aria-pressed={evaluation} onClick={() => setSource("evaluations")}>저장된 평가</button>
+          </nav>}
+          {area === "incident" && <p>왼쪽 이력에서 분석을 고른 뒤 경보 또는 보류를 선택해 근거와 메모를 검토하세요.</p>}
+          {evaluation && <p>저장된 증거를 다시 판정합니다. 새 검사를 실행하지 않습니다.</p>}
+          {area === "logs" && <>
+          <p>방화벽 흐름과 인증 기록을 분석합니다. 서버의 임시 사본은 삭제하고 분석 결과와 근거 ID를 이력에 저장합니다.</p></>}</header>
+        {area === "logs" && <section className="log-import" aria-label="분석 입력">
           <div className="log-file">
             <input ref={input} type="file" accept=".jsonl" aria-label="JSONL 파일 선택" disabled={busy}
               onChange={e => { setFile(e.target.files?.[0] ?? null); setError(""); }}/>
@@ -246,14 +287,19 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
               <button disabled={busy} onClick={() => void submit("normal")}>정상 샘플</button>
             </div>
           </div>
-        </section>
+        </section>}
         {error && <p className="log-alert" role="alert">{error}</p>}
         {busy ? <p role="status">로그를 분석하고 있습니다…</p> :
-          cursor ? <Result cursor={cursor} choose={choose} model={config.investigation_model}/> :
+          evaluation ? <div className="log-stack ai-reports">
+            <ReportPicker runs={runs} choose={setRuns}/>
+            {runs.length > 0 && <Investigation key={runs.join()} runs={runs}/>}
+          </div> : cursor ? <Result cursor={cursor} choose={choose}/> :
           <section className="log-empty"><span aria-hidden="true">01 — 03</span><h2>분석할 기록을 선택하세요</h2>
             <p>혼합 샘플을 실행하면 세 가지 경보와 판정 보류의 근거를 살펴볼 수 있습니다.</p>
             <div>파일 또는 샘플 선택　→　결과 확인　→　근거 ID 검토</div>
+            {area !== "logs" && <button onClick={() => navigate("logs")}>네트워크 로그 분석 열기</button>}
           </section>}
+        </ModelBar>
       </div>
     </section>
   </main>;

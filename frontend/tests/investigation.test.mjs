@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { citedPosition, latestRequest, modelFailure, sameFinding } from "../src/investigation.js";
+import { promptCommand, citedPosition, latestRequest, modelFailure, sameFinding } from "../src/investigation.js";
 import { selection, restoreLog } from "../src/log-selection.js";
 
 const first = "log_" + "1".repeat(32);
@@ -57,4 +57,24 @@ test("late reply cannot replace a newer reply in the same panel", async () => {
   late.resolve("old");
   await old;
   assert.deepEqual(messages, ["new"]);
+});
+
+test("five explicit turns keep their session method and send no client-owned facts or prior replies", () => {
+  const scope = {...page, token: "private", history: ["not trusted"], model: "unknown"};
+  for (const question of ["설명해줘", "쉽게 설명해줘", "한 문장으로 요약해줘", "표로 정리해줘", "방금 답변을 더 쉽게 설명해줘"]) {
+    const command = promptCommand(scope, "revision", "openai", question);
+    assert.deepEqual(command.scope, {analysis_id: first, section: "alerts", number: 2, page: 2});
+    assert.deepEqual(command.prompt, {method: "openai", question, page: 2});
+    assert.deepEqual(Object.keys(command).sort(), ["action", "prompt", "revision", "scope"]);
+  }
+  assert.equal(promptCommand(scope, "revision", "records", "why").prompt.method, "records");
+  assert.throws(() => promptCommand(scope, "revision", null, "why"));
+  assert.throws(() => promptCommand(scope, null, "openai", "why"));
+});
+
+test("comparison order is explicit, with no path or verdict overrides", () => {
+  const scope = {runs: ["B","A"], path: "/anything", verdict: "forged"};
+  const command = promptCommand(scope, "revision", "records", "두 결과를 비교해줘");
+  assert.deepEqual(command.scope, {runs: ["B", "A"]});
+  assert.equal(command.prompt.page, 1);
 });
