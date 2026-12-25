@@ -9,6 +9,7 @@ type Narrative = {
   limitation: string; model: string; context_pairs: number;
 };
 type Answer = {
+  tools?: string[]; draft?:[string,string[]][]; pending?:{position:number;run:string;reason:string}[];
   question: string; method: "records" | "openai"; model_called: boolean;
   lead: string; limits: string; narrative?: Narrative;
 };
@@ -24,7 +25,7 @@ type Dialogue = { turns: Turn[]; revision: string; evaluations: Evaluation[]; me
 type Note = { note_id: string; saved_at: string; question: string };
 type Notebook = { items: Note[]; has_more: boolean };
 type Cite = (ref: Citation | null) => void;
-type Props = { cursor: Cursor; cite: Cite } | { runs: string[] };
+type Props = { cursor: Cursor; cite: Cite } | { runs: string[] } | { workspace: import("./workspace.js").Selection };
 
 function check(cursor: Cursor, answer: Answer | Finding) {
   if (!("citations" in answer) || !sameFinding(cursor, answer) ||
@@ -36,6 +37,7 @@ const errorText = (err: unknown) => err instanceof Error && !(err instanceof Typ
   ? err.message : "응답을 받지 못했습니다. 다시 전송하기 전에 대화를 다시 여세요.";
 
 function Explanation({ answer, cite, saved }: { answer: Answer | Finding; cite?: Cite; saved?: boolean }) {
+  const {navigate} = useAssistant();
   const n = answer.narrative;
   const finding = "citations" in answer ? answer : null;
   return <>
@@ -51,6 +53,13 @@ function Explanation({ answer, cite, saved }: { answer: Answer | Finding; cite?:
         </table> : <p className="inv-lead">{n.text}</p>}
         <small>판단 범위 · {n.limitation}</small>
       </> : <p className="inv-lead">{answer.lead}</p>}
+      {answer.tools && <details className="ws-observation"><summary>관측 근거 · {answer.tools.join(", ")}</summary>
+        <p>{answer.lead}</p></details>}
+      {answer.draft && <details><summary>보고서 초안 11개 절 확인</summary>
+        {answer.draft.map(([name,lines])=><div key={name}><b>{name}</b>{lines.map((v,i)=><p key={i}>{v}</p>)}</div>)}
+        <button onClick={()=>navigate("export")}>Reports에서 현재 자료 검토</button></details>}
+      {!!answer.pending?.length && <details><summary>최근 보류 근거 보기</summary>
+        {answer.pending.map(r=><p key={r.run}>{r.position}. {r.run.slice(-7)} · {r.reason}</p>)}</details>}
       {answer.lead !== answer.limits && <p className="ai-limit">{answer.limits}</p>}
       {finding && <>
         <details open={!n}><summary>저장된 관측과 기준</summary>
@@ -74,7 +83,8 @@ export default function Investigation(props: Props) {
   const cursor = "cursor" in props ? props.cursor : undefined;
   const cite = "cite" in props ? props.cite : undefined;
   const base = cursor ? "/" + cursor.id + "/" + cursor.section + "/" + cursor.number : "";
-  const scope = "runs" in props ? { runs: props.runs } : {
+  const integrated = "workspace" in props;
+  const scope = integrated ? props.workspace : "runs" in props ? { runs: props.runs } : {
     analysis_id: props.cursor.id, section: props.cursor.section, number: props.cursor.number,
     page: props.cursor.evidencePage,
   };
@@ -167,7 +177,7 @@ export default function Investigation(props: Props) {
       setBusy("");
     }, fail);
   }
-  const suggestions = cursor ? [cursor.section === "alerts" ? "왜 경보가 떴어?" : "왜 판정이 보류됐어?",
+  const suggestions = integrated ? ["평가 결과를 정리해줘.", "수정 전후 차이가 뭐야?", "연결된 방어 경보가 있어?", "보고서 초안을 만들어줘."] : cursor ? [cursor.section === "alerts" ? "왜 경보가 떴어?" : "왜 판정이 보류됐어?",
     "어떤 근거가 있어?", "오탐 가능성은?", "추가로 어떤 방어 로그가 필요해?"] :
     ["이전 평가의 결과를 요약해줘.", "어떤 근거 때문에 이 판정이 나왔어?", "추가 확인이 필요한 부분은?",
       ...(dialog?.evaluations.length === 2 ? ["두 평가의 판정 차이를 설명해줘."] : [])];
@@ -176,7 +186,7 @@ export default function Investigation(props: Props) {
     {dialog?.evaluations.length ? <EvaluationDetail items={dialog.evaluations}/> : null}
     <section className="log-pane inv-panel" aria-label="저장 기록 조사">
       <div className="log-line">
-        <h3>{cursor ? (cursor.section === "alerts" ? "이 경보 조사" : "이 보류 조사") : "선택한 평가 해설"}</h3>
+        <h3>{cursor ? (cursor.section === "alerts" ? "이 경보 조사" : "이 보류 조사") : integrated ? "통합 조사 대화" : "선택한 평가 해설"}</h3>
         <button disabled={!!busy} onClick={() => command("reset")}>대화 초기화</button>
       </div>
       <small>{cursor ? cursor.id.slice(-6) + " · " + cursor.number + "번 · 근거 " + cursor.evidencePage + "쪽" : "읽기 전용"}
@@ -199,7 +209,7 @@ export default function Investigation(props: Props) {
           <button key={text} disabled={locked} onClick={() => setQuestion(text)}>{text}</button>)}
       </div>
       {external ? <p className="ai-disclosure">외부 전송 켜짐 · 정제한 질문, 수치와 판정, 임시 참조 및 이 항목의 최근 OpenAI 대화를 보냅니다. 민감정보를 입력하지 마세요.</p> :
-        <small>오프라인에서는 저장된 규칙 설명만 제공합니다. 민감정보를 입력하지 마세요.</small>}
+        <small>오프라인에서는 저장된 자료를 요약합니다. 민감정보를 입력하지 마세요.</small>}
       <form onSubmit={event => {event.preventDefault(); command("ask", question);}}>
         <input id="inv-input" type="text" value={question} maxLength={500} disabled={!!busy}
           aria-label="직접 질문" placeholder={latest ? "이어 질문하세요" : "선택한 기록에 대해 질문하세요"}

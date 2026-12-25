@@ -145,13 +145,21 @@ class Repository:
                 "INSERT OR IGNORE INTO schema_version(version, applied_at) VALUES (?, ?)", (4, utc_now())
             )
 
-    def save_log_analysis(self, owner: str, summary: dict, findings: Iterator, page_size: int) -> dict:
+    def save_log_analysis(self, owner: str, summary: dict, findings: Iterator, page_size: int, observations=None) -> dict:
         """Publish the summary, findings and all evidence together, or none of them."""
         analysis_id = "log_" + uuid.uuid4().hex
         result = dict(summary, analysis_id=analysis_id, created_at=utc_now())
         with self._write_lock, self._connect() as db:
             db.execute("INSERT INTO log_analyses VALUES (?, ?, ?, ?)",
                        (analysis_id, owner, result["created_at"], json.dumps(result)))
+            if observations is not None:
+                db.execute("""CREATE TABLE IF NOT EXISTS log_observations (
+                    analysis_id TEXT NOT NULL REFERENCES log_analyses ON DELETE CASCADE,
+                    event_key TEXT NOT NULL, stamp INTEGER NOT NULL, run_key TEXT,
+                    evidence_key TEXT, request_key TEXT, device_key TEXT, kind TEXT NOT NULL,
+                    PRIMARY KEY (analysis_id,event_key)) WITHOUT ROWID""")
+                db.executemany("INSERT INTO log_observations VALUES (?,?,?,?,?,?,?,?)",
+                               ((analysis_id, *row) for row in observations))
             for section, number, detail, ids in findings:
                 key = (analysis_id, section, number)
                 db.execute("INSERT INTO log_findings VALUES (?, ?, ?, ?)", (*key, "{}"))
@@ -166,6 +174,12 @@ class Repository:
                               WHERE analysis_id=? AND section=? AND number=?""",
                            (json.dumps(dict(detail, number=number, evidence_count=count)), *key))
         return result
+
+    def dashboard(self, owner):
+        with self._connect() as db:
+            row = db.execute("""SELECT count(*), COALESCE(sum(json_extract(summary_json, '$.summary.alerts')),0)
+                                FROM log_analyses WHERE owner_id=?""", (owner,)).fetchone()
+            return dict(analyses=row[0], alerts=row[1])
 
     def log_history(self, owner: str, offset: int, limit: int) -> list[dict]:
         with self._connect() as db:

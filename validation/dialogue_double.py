@@ -21,7 +21,10 @@ def completion(payload):
     question = payload["question"]
     kind = "prose"
     rows = []
-    if "A" in payload["facts"]:
+    if payload.get("scope") == "workspace":
+        text = "{{compare_assessments}}" if "비교" in question else "{{list_assessments}}"
+        limit = "저장 자료에 한정됩니다."
+    elif "A" in payload["facts"]:
         text = "{{A}}" + (" 반면 {{B}}" if "B" in payload["facts"] else "")
         limit = "준비된 합성 자료에 한정됩니다."
     else:

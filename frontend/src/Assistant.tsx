@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { investigationRequest } from "./api";
 
-export type Area = "reports" | "logs" | "incident" | "chat";
+export type Area = "overview" | "settings" | "export" | "reports" | "logs" | "incident" | "chat";
 export const areas: Record<Area, string> = {
-  reports: "보안 평가 결과", logs: "네트워크 로그 분석", incident: "침해사고 조사", chat: "AI 분석 대화",
+  overview: "Overview", reports: "Security Assessments", logs: "Network Analysis",
+  incident: "Investigations", chat: "AI Assistant", export: "Reports", settings: "Settings",
 };
 export type Method = "records" | "openai";
 type Mode = { method: Method; model: string | null };

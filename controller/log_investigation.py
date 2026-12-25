@@ -1,5 +1,6 @@
 """Explain one immutable saved finding. Never send stored text to a provider."""
 import asyncio
+from contextvars import ContextVar
 import hashlib
 import hmac
 import json
@@ -129,6 +130,10 @@ async def model_focus(model_id: str | DesktopModel, payload):
         "Return all and only the given opaque references in their original order.")
 
 
+# Set only by the opt-in synthetic comparison command. No prompts or keys.
+usage_meter = ContextVar("investigation_usage", default=None)
+
+
 async def run_structured(model_id, payload, schema, instructions, *, output_limit=None):
     from agents import Agent, ModelSettings, OpenAIResponsesModel, RunConfig, Runner
     from openai import APIConnectionError, APIStatusError, AsyncOpenAI
@@ -147,7 +152,14 @@ async def run_structured(model_id, payload, schema, instructions, *, output_limi
         key = os.getenv("OPENAI_API_KEY")
     if not key:
         raise HTTPException(503, "OPENAI_CONFIGURATION")
+    meter = usage_meter.get()
+
+    async def count_request(request):
+        meter["requests"] += 1
+
     async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as http:
+        if meter is not None:
+            http.event_hooks["request"].append(count_request)
         client = AsyncOpenAI(api_key=key, base_url="https://api.openai.com/v1",
                              max_retries=0, http_client=http)
         agent = Agent(
@@ -166,6 +178,9 @@ async def run_structured(model_id, payload, schema, instructions, *, output_limi
             raise HTTPException(503, code) from None
         except APIConnectionError:
             raise HTTPException(503, "OPENAI_SERVICE") from None
+    if meter is not None:
+        usage = result.context_wrapper.usage
+        meter.update(input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
     return schema.model_validate(result.final_output)
 
 

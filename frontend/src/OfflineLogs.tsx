@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { logRequest, type AppConfig } from "./api";
-import { areas, type Area, ModelBar, ReportPicker, useAssistant } from "./Assistant";
+import { areas, type Area, ModelBar, useAssistant } from "./Assistant";
 import Investigation from "./FindingInvestigation";
 import { citedPosition, sameFinding, type Citation, type Scope } from "./investigation.js";
 import { firstFinding, logNotice, restoreLog, selection, type Cursor, type Section } from "./log-selection.js";
 import "./offline-logs.css";
+import Workspace from "./AssessmentHub";
+import { restoreRuns } from "./workspace.js";
 
 type Analysis = {
-  analysis_id: string; created_at: string; source: "normal" | "exercise" | "upload";
+  analysis_id: string; created_at: string; source: "normal" | "exercise" | "upload" | "linked";
   status: "completed" | "invalid";
   summary: { accepted: number; excluded: number; alerts: number; deferred: number; total_lines: number };
   errors: { line: number; reason: string }[];
@@ -18,7 +20,7 @@ type Finding = {
 };
 type Listing = Analysis & { findings: Finding[]; page_size: number };
 type Evidence = Finding & Scope & { event_ids: string[]; page: number; page_size: number };
-const sources = { exercise: "혼합 샘플", normal: "정상 샘플", upload: "업로드 파일" };
+const sources = { linked:"연관 분석 실습", exercise: "혼합 샘플", normal: "정상 샘플", upload: "업로드 파일" };
 const sections = { alerts: "경보", deferred: "판정 보류" };
 const time = (value: string) => value.replace("T", " ").replace(".000000Z", "Z");
 const date = (value: string) => new Date(value).toLocaleString("ko-KR", {
@@ -189,12 +191,17 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const history = useRead<{ items: Analysis[]; has_more: boolean }>(`?page=${page}`, revision);
-  const [area, setArea] = useState<Area>("logs");
-  const [runs, setRuns] = useState<string[]>([]);
-  const [source, setSource] = useState<"evaluations" | "findings">("findings");
-  const evaluation = area === "reports" || (area === "chat" && source === "evaluations");
+  const [area, setArea] = useState<Area>(()=>{const last=sessionStorage.getItem("ws-area");return last&&Object.hasOwn(areas,last)?last as Area:"overview";});
+  const [runs, setRuns] = useState<string[]>(()=>restoreRuns(sessionStorage.getItem("ws-runs")));
+  const [range,setRange]=useState(()=>["start","end"].map(k=>sessionStorage.getItem("ws-"+k)||""));
+  useEffect(()=>{["start","end"].forEach((k,i)=>sessionStorage.setItem("ws-"+k,range[i]));},[range]);
+  useEffect(()=>{sessionStorage.setItem("ws-runs",JSON.stringify(runs));},[runs]);
+  const [source, setSource] = useState<"integrated" | "findings">(()=>sessionStorage.getItem("ws-source")==="findings"?"findings":"integrated");
+  useEffect(()=>{sessionStorage.setItem("ws-source",source);},[source]);
+  const evaluation = ["overview","reports","export","settings"].includes(area) || (area === "chat" && source === "integrated");
   function navigate(next: Area) {
-    if (next !== "chat") setSource(next === "reports" ? "evaluations" : "findings");
+    if (next === "chat") setSource(area==="incident"||area==="logs"?"findings":"integrated");
+    sessionStorage.setItem("ws-area",next);
     setArea(next);
     document.querySelector(".log-main")?.scrollTo(0, 0);
   }
@@ -207,7 +214,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
     setCursor(next);
   }
 
-  async function submit(source: File | "normal" | "exercise") {
+  async function submit(source: File | "normal" | "exercise" | "linked") {
     if (busy) return;
     if (typeof source !== "string" && source.size > config.max_bytes) {
       setError(`파일이 ${max} MiB를 초과했습니다. 더 작은 파일을 선택하세요.`);
@@ -219,6 +226,12 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
     try {
       const item = await logRequest<Analysis>(typeof source === "string" ? "/samples/" + source : "", source);
       choose(firstFinding(item));
+      if(source==="linked"){
+        setRange(["",""]);
+        const linked="run_e573a6e9ec6d4823a48fe554e6b0790f";
+        setRuns(prev=>prev[0]===linked?prev:[linked]);
+        navigate("reports");
+      }
       setFile(null);
       if (input.current) input.current.value = "";
     } catch (cause) {
@@ -247,8 +260,8 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
       <nav aria-label="분석 이력" className="log-history">
         {!history.data ? history.fallback : history.data.items.length === 0 ? <p>아직 저장된 분석이 없습니다.</p> :
           history.data.items.map(row => <button key={row.analysis_id} disabled={busy}
-            aria-pressed={!evaluation && cursor?.id === row.analysis_id} onClick={() => {
-              if (evaluation) navigate("incident");
+            aria-pressed={cursor?.id === row.analysis_id} onClick={() => {
+              if (area==="overview"||area==="settings") navigate("incident");
               choose(firstFinding(row));
             }}>
             <strong>{sources[row.source]} · {row.status === "invalid" ? "입력 오류" : "경보 " + row.summary.alerts}</strong>
@@ -264,14 +277,15 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
     <section className="log-main">
       <div className="log-wrap">
         <ModelBar area={area} navigate={navigate}>
-        <header><p className="eyebrow">SECURITYLAB　 /　 {evaluation ? "SAVED EVALUATIONS" : "LOG INVESTIGATION"}</p>
+        <header><p className="eyebrow">SECURITYLAB　 /　 {({overview:"보안 현황",reports:"보안 평가 결과",logs:"네트워크 로그 분석",incident:"침해사고 조사",chat:"AI 분석 대화",export:"평가 보고서",settings:"설정"})[area]}</p>
           <h1>{areas[area]}</h1>
           {area === "chat" && <nav className="ai-source" aria-label="대화 근거 선택">
+            <button aria-pressed={evaluation} onClick={() => setSource("integrated")}>통합 분석</button>
             <button aria-pressed={!evaluation} onClick={() => setSource("findings")}>로그 경보·보류</button>
-            <button aria-pressed={evaluation} onClick={() => setSource("evaluations")}>저장된 평가</button>
+
           </nav>}
           {area === "incident" && <p>왼쪽 이력에서 분석을 고른 뒤 경보 또는 보류를 선택해 근거와 메모를 검토하세요.</p>}
-          {evaluation && <p>저장된 증거를 다시 판정합니다. 새 검사를 실행하지 않습니다.</p>}
+          {area==="reports" && <p>저장된 증거를 다시 판정합니다. 새 검사를 실행하지 않습니다.</p>}
           {area === "logs" && <>
           <p>방화벽 흐름과 인증 기록을 분석합니다. 서버의 임시 사본은 삭제하고 분석 결과와 근거 ID를 이력에 저장합니다.</p></>}</header>
         {area === "logs" && <section className="log-import" aria-label="분석 입력">
@@ -285,15 +299,14 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
             <div className="log-samples"><span>샘플로 실행</span>
               <button disabled={busy} onClick={() => void submit("exercise")}>혼합 샘플</button>
               <button disabled={busy} onClick={() => void submit("normal")}>정상 샘플</button>
+              <button disabled={busy} onClick={() => void submit("linked")}>연관 분석 실습</button>
             </div>
           </div>
         </section>}
         {error && <p className="log-alert" role="alert">{error}</p>}
         {busy ? <p role="status">로그를 분석하고 있습니다…</p> :
-          evaluation ? <div className="log-stack ai-reports">
-            <ReportPicker runs={runs} choose={setRuns}/>
-            {runs.length > 0 && <Investigation key={runs.join()} runs={runs}/>}
-          </div> : cursor ? <Result cursor={cursor} choose={choose}/> :
+          evaluation ? <Workspace key={area} cursor={cursor} runs={runs} setRuns={setRuns} range={range} setRange={setRange}
+            sample={()=>void submit("linked")} choose={choose} revision={revision}/> : cursor ? <Result cursor={cursor} choose={choose}/> :
           <section className="log-empty"><span aria-hidden="true">01 — 03</span><h2>분석할 기록을 선택하세요</h2>
             <p>혼합 샘플을 실행하면 세 가지 경보와 판정 보류의 근거를 살펴볼 수 있습니다.</p>
             <div>파일 또는 샘플 선택　→　결과 확인　→　근거 ID 검토</div>
