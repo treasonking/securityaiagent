@@ -6,6 +6,7 @@ import { citedPosition, sameFinding, type Citation, type Scope } from "./investi
 import { firstFinding, logNotice, restoreLog, selection, type Cursor, type Section } from "./log-selection.js";
 import "./offline-logs.css";
 import Workspace from "./AssessmentHub";
+import ControlCenter from "./ControlCenter";
 import { restoreRuns } from "./workspace.js";
 
 type Analysis = {
@@ -261,7 +262,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
         {!history.data ? history.fallback : history.data.items.length === 0 ? <p>아직 저장된 분석이 없습니다.</p> :
           history.data.items.map(row => <button key={row.analysis_id} disabled={busy}
             aria-pressed={cursor?.id === row.analysis_id} onClick={() => {
-              if (area==="overview"||area==="settings") navigate("incident");
+              if (["overview","settings","code","regression"].includes(area)) navigate("incident");
               choose(firstFinding(row));
             }}>
             <strong>{sources[row.source]} · {row.status === "invalid" ? "입력 오류" : "경보 " + row.summary.alerts}</strong>
@@ -277,7 +278,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
     <section className="log-main">
       <div className="log-wrap">
         <ModelBar area={area} navigate={navigate}>
-        <header><p className="eyebrow">SECURITYLAB　 /　 {({overview:"보안 현황",reports:"보안 평가 결과",logs:"네트워크 로그 분석",incident:"침해사고 조사",chat:"AI 분석 대화",export:"평가 보고서",settings:"설정"})[area]}</p>
+        <header><p className="eyebrow">SECURITYLAB　 /　 {({code:"보안 구현 검토",regression:"보안 회귀 비교",overview:"보안 현황",reports:"보안 평가 결과",logs:"네트워크 로그 분석",incident:"침해사고 조사",chat:"AI 분석 대화",export:"평가 보고서",settings:"설정"})[area]}</p>
           <h1>{areas[area]}</h1>
           {area === "chat" && <nav className="ai-source" aria-label="대화 근거 선택">
             <button aria-pressed={evaluation} onClick={() => setSource("integrated")}>통합 분석</button>
@@ -305,7 +306,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
         </section>}
         {error && <p className="log-alert" role="alert">{error}</p>}
         {busy ? <p role="status">로그를 분석하고 있습니다…</p> :
-          evaluation ? <Workspace key={area} cursor={cursor} runs={runs} setRuns={setRuns} range={range} setRange={setRange}
+          area==="code"||area==="regression" ? <ControlCenter key={area}/> : evaluation ? <Workspace key={area} cursor={cursor} runs={runs} setRuns={setRuns} range={range} setRange={setRange}
             sample={()=>void submit("linked")} choose={choose} revision={revision}/> : cursor ? <Result cursor={cursor} choose={choose}/> :
           <section className="log-empty"><span aria-hidden="true">01 — 03</span><h2>분석할 기록을 선택하세요</h2>
             <p>혼합 샘플을 실행하면 세 가지 경보와 판정 보류의 근거를 살펴볼 수 있습니다.</p>

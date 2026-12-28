@@ -1,0 +1,257 @@
+{
+  "mode": "sdk-double",
+  "live_calls": 0,
+  "rows": [
+    {
+      "question": "해당 결과를 설명해줘.",
+      "status": "done",
+      "error": null,
+      "ms": 4346.2,
+      "tokens": null,
+      "tools": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "result": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "prose",
+        "text": "선택한 기록의 판정입니다. 평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+        "rows": [],
+        "limitation": "선택한 관측 범위에 한정합니다.",
+        "model": "sdk-double",
+        "context_pairs": 0
+      }
+    },
+    {
+      "question": "초등학생도 이해할 수 있게 설명해줘.",
+      "status": "done",
+      "error": null,
+      "ms": 193.6,
+      "tokens": null,
+      "tools": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "result": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "prose",
+        "text": "허락을 확인하는 문지기처럼 다른 사람의 자료를 볼 수 있는지 살폈어요. 평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+        "rows": [],
+        "limitation": "선택한 관측 범위에 한정합니다.",
+        "model": "sdk-double",
+        "context_pairs": 1
+      }
+    },
+    {
+      "question": "보안 전문가 수준으로 분석해줘.",
+      "status": "done",
+      "error": null,
+      "ms": 206.8,
+      "tokens": null,
+      "tools": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "result": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "prose",
+        "text": "접근 정책의 교차 조회 대조군을 비교했습니다. 평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+        "rows": [],
+        "limitation": "선택한 관측 범위에 한정합니다.",
+        "model": "sdk-double",
+        "context_pairs": 2
+      }
+    },
+    {
+      "question": "한 문장으로 요약해줘.",
+      "status": "done",
+      "error": null,
+      "ms": 215.2,
+      "tokens": null,
+      "tools": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "result": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "sentence",
+        "text": "선택 범위의 결과는 평가 A VULNERABLE / 평가 B BLOCKED_BY_ACCESS_CONTROL입니다.",
+        "rows": [],
+        "limitation": "선택한 관측 범위에 한정합니다.",
+        "model": "sdk-double",
+        "context_pairs": 3
+      }
+    },
+    {
+      "question": "표로 정리해줘.",
+      "status": "done",
+      "error": null,
+      "ms": 226.2,
+      "tokens": null,
+      "tools": [
+        [
+          "get_assessment_detail"
+        ],
+        [
+          "get_assessment_evidence"
+        ]
+      ],
+      "result": {
+        "selected": [
+          "get_assessment_detail",
+          "get_assessment_evidence"
+        ],
+        "format": "table",
+        "text": "",
+        "rows": [
+          [
+            "판정",
+            "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다."
+          ],
+          [
+            "근거",
+            "평가 A · 근거 11건 교차 HTTP 200 / 평가 B · 근거 11건 교차 HTTP 403"
+          ]
+        ],
+        "limitation": "선택한 관측 범위에 한정합니다.",
+        "model": "sdk-double",
+        "context_pairs": 4
+      }
+    },
+    {
+      "question": "방금 설명한 내용의 근거를 알려줘.",
+      "status": "done",
+      "error": null,
+      "ms": 182.6,
+      "tokens": null,
+      "tools": [
+        [
+          "get_assessment_evidence"
+        ]
+      ],
+      "result": {
+        "selected": [
+          "get_assessment_evidence"
+        ],
+        "format": "prose",
+        "text": "앞 표의 근거는 평가 A · 근거 11건 교차 HTTP 200 / 평가 B · 근거 11건 교차 HTTP 403입니다.",
+        "rows": [],
+        "limitation": "선택한 관측 범위에 한정합니다.",
+        "model": "sdk-double",
+        "context_pairs": 5
+      }
+    },
+    {
+      "question": "판단할 수 없는 부분은 무엇이야?",
+      "status": "done",
+      "error": null,
+      "ms": 191.2,
+      "tokens": null,
+      "tools": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "result": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "prose",
+        "text": "실제 피해는 확인할 수 없습니다. 평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+        "rows": [],
+        "limitation": "선택한 관측 범위에 한정합니다.",
+        "model": "sdk-double",
+        "context_pairs": 6
+      }
+    },
+    {
+      "question": "수정 전후의 차이를 설명해줘.",
+      "status": "done",
+      "error": null,
+      "ms": 220.9,
+      "tokens": null,
+      "tools": [
+        [
+          "compare_assessments"
+        ],
+        [
+          "get_assessment_evidence"
+        ]
+      ],
+      "result": {
+        "selected": [
+          "compare_assessments",
+          "get_assessment_evidence"
+        ],
+        "format": "prose",
+        "text": "RESOLVED · 후속 관측에서 동일한 교차 조회가 명시적으로 차단됐습니다. · 선택한 두 실행 범위만 비교합니다. 코드 수정과의 인과관계와 다른 자원은 별도 확인이 필요합니다. 근거는 평가 A · 근거 11건 교차 HTTP 200 / 평가 B · 근거 11건 교차 HTTP 403입니다.",
+        "rows": [],
+        "limitation": "선택한 관측 범위에 한정합니다.",
+        "model": "sdk-double",
+        "context_pairs": 7
+      }
+    },
+    {
+      "question": "추가로 필요한 증거를 알려줘.",
+      "status": "done",
+      "error": null,
+      "ms": 219.3,
+      "tokens": null,
+      "tools": [
+        [
+          "get_assessment_evidence"
+        ]
+      ],
+      "result": {
+        "selected": [
+          "get_assessment_evidence"
+        ],
+        "format": "prose",
+        "text": "다른 정책 경로의 승인 기록이 더 필요합니다. 평가 A · 근거 11건 교차 HTTP 200 / 평가 B · 근거 11건 교차 HTTP 403",
+        "rows": [],
+        "limitation": "선택한 관측 범위에 한정합니다.",
+        "model": "sdk-double",
+        "context_pairs": 8
+      }
+    },
+    {
+      "question": "전체 분석 내용을 한국어로 요약해줘.",
+      "status": "done",
+      "error": null,
+      "ms": 310.6,
+      "tokens": null,
+      "tools": [
+        [
+          "get_assessment_detail"
+        ],
+        [
+          "correlate_saved_observations"
+        ]
+      ],
+      "result": {
+        "selected": [
+          "correlate_saved_observations",
+          "get_assessment_detail"
+        ],
+        "format": "prose",
+        "text": "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다. 연관 관측은 제공된 로그에서 일치한 이벤트만 집계했습니다. 장비와 시각은 보조 정보이며 수집 완전성은 알 수 없습니다. · 일치 4건 · 연관 경보 1건입니다.",
+        "rows": [],
+        "limitation": "선택한 관측 범위에 한정합니다.",
+        "model": "sdk-double",
+        "context_pairs": 8
+      }
+    }
+  ]
+}

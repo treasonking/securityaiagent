@@ -49,16 +49,21 @@ def intercept(log):
         assert str(request.url) == "https://api.openai.com/v1/responses"
         body = json.loads(request.content)
         assert body["store"] is False and body["tools"] == []
-        assert body["max_output_tokens"] == 720
         assert body["text"]["format"]["strict"] is True
         payload = json.loads(body["input"][0]["content"])
+        assert body["max_output_tokens"] == (192 if "available" in payload else 720)
         log.append(payload)
         if payload["question"] == "한도 오류":
             return httpx.Response(429, json={"error": {"message": "internal provider detail"}})
         data = completion(payload)
-        if payload["question"] == "인용 오류":
+        fields = body["text"]["format"]["schema"]["properties"]
+        if "review_after" in fields:
+            data = dict(tools=data["tools"], review_after=data.get("review_after", True))
+        if "basis" in fields:
+            data = {**{k: v for k, v in data.items() if k in fields}, "basis": data.get("basis", list(payload["facts"]))}
+        if "facts" in payload and payload["question"] == "인용 오류":
             data["references"] = ["invented"]
-        if payload["question"] == "수치 오류":
+        if "facts" in payload and payload["question"] == "수치 오류":
             data["text"] = "{{observed}} 실패 999회"
         return httpx.Response(200, json={
             "id": "resp_test", "object": "response", "created_at": 1, "status": "completed",

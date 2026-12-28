@@ -29,6 +29,17 @@ class Repository:
             connection.execute("PRAGMA busy_timeout=5000")
             yield connection
 
+    def save_agent_result(self, owner, key, data):
+        with self._write_lock, self._connect() as db:
+            db.execute("INSERT OR IGNORE INTO agent_results VALUES(?,?,?,?)",
+                       (key, owner, utc_now(), json.dumps(data, ensure_ascii=False)))
+
+    def agent_results(self, owner):
+        with self._connect() as db:
+            rows = db.execute("SELECT id,created_at,result_json FROM agent_results WHERE owner_id=? "
+                              "ORDER BY created_at DESC LIMIT 12", (owner,))
+            return [dict(id=r[0], created_at=r[1], **json.loads(r[2])) for r in rows]
+
     def _initialize(self) -> None:
         with self._connect() as connection:
             connection.execute("PRAGMA journal_mode=WAL")
@@ -37,6 +48,12 @@ class Repository:
                 CREATE TABLE IF NOT EXISTS schema_version (
                     version INTEGER PRIMARY KEY,
                     applied_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS agent_results (
+                    id TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    result_json TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS conversations (
                     conversation_id TEXT PRIMARY KEY,
