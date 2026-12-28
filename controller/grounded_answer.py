@@ -179,10 +179,18 @@ def validate(result, payload):
         def resolve(match):
             key = match.group(1)
             used.add(key)
-            return payload["facts"][key]
+            fact = payload["facts"][key]
+            if result.format == "sentence" and payload.get("scope") == "workspace":
+                # Fact descriptions can themselves contain complete sentences.
+                # Use the original labels and numbers, retaining decimal points.
+                fact = re.sub(r"[.!?。](?=\s)", " ·", fact.strip().rstrip(".!?。"))
+                fact = " ".join(fact.split())
+            return fact
         return TOKEN.sub(resolve, raw)
 
     text = "" if table else render(result.text)
+    if result.format == "sentence" and re.search(r"[.!?。](?=\s)|[\r\n]", text):
+        raise ValueError("rendered sentence")
     rows = [[render(row.label), render(row.explanation)] for row in result.rows]
     if not used or not ({"A", "B"} & payload["facts"].keys()) <= used:
         raise ValueError("missing facts")

@@ -28,7 +28,8 @@ where = ["."]
 include = ["common*", "controller*", "offline_detection*", "target*", "verifier*", "worker*"]
 
 [tool.setuptools.package-data]
-offline_detection = ["rules.json", "samples/normal.jsonl", "samples/exercise.jsonl"]
+controller = ["control_results.json"]
+offline_detection = ["rules.json", "samples/linked.jsonl", "samples/normal.jsonl", "samples/exercise.jsonl"]
 
 [build-system]
 requires = ["setuptools>=80", "wheel"]

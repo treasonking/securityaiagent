@@ -1,0 +1,136 @@
+import { useEffect, useRef, useState } from "react";
+import { Answer, api, exportMemo, type Saved, type Controls } from "./ControlCenter";
+import { active, replaceJob } from "./agent.js";
+import { useAssistant } from "./Assistant";
+import type { Selection } from "./workspace.js";
+
+type Job = Saved & {
+  question:string; error:string|null; saved:boolean; plans:string[][];
+  usage:{requests:number;input_tokens:number;output_tokens:number};
+};
+const phase:Record<string,string>={planning:"자료 선택 중",reading:"근거 조회 중",writing:"답변 검증 중",
+  failed:"실패",cancelled:"중지됨",held:"판정 보류",done:"완료"};
+const issue:Record<string,string>={
+  PLAN_LIMIT_OR_REPEAT:"중복 조회 또는 단계 한도를 확인해 중지했습니다.",
+  OPENAI_AUTH:"OpenAI 인증을 확인하세요.", OPENAI_LIMIT:"OpenAI 사용 한도에 도달했습니다.",
+  DIALOGUE_CHANGED:"조회 중 근거가 변경되었습니다. 새로고침해 주세요.",
+  UNVERIFIED_ANSWER:"형식·인용·수치를 확인할 수 없어 답변을 폐기했습니다.",
+  TIMEOUT:"시간 한도를 넘겼습니다.",
+};
+const suggestions=["현재 프로젝트의 보안 구현 상태를 정리해줘.","이전 평가와 현재 평가를 비교해줘.",
+  "기존 보안 테스트에서 새로 실패한 항목을 정리해줘.","근거가 부족한 항목을 알려줘."];
+const jobsPath="agent/jobs/";
+
+export default function AgentPanel({selection,jump}:{selection:Selection;jump:()=>void}){
+  const {mode,selecting,navigate}=useAssistant();
+  const [controls,setControls]=useState<Controls>();
+  const [jobs,setJobs]=useState<Job[]>([]);
+  const [question,setQuestion]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [problem,setProblem]=useState("");
+  const [reload,refresh]=useState(0);
+  const feed=useRef<HTMLDivElement>(null);
+  const latest=jobs.at(-1);
+  const pending=active(latest?.status);
+  const scope={selection,review:controls?.review?.id??null};
+  const showError=(e:unknown)=>setProblem(e instanceof Error?e.message:"진행 상황을 조회하지 못했습니다.");
+  useEffect(()=>{
+    let live=true;
+    void api<Controls>("controls").then(async data=>{
+      const items=await api<Job[]>("agent/history",{selection,review:data.review?.id??null});
+      if(live){setControls(data);setJobs(items);setProblem("");}
+    }).catch(e=>{if(live)showError(e);});
+    return ()=>{live=false;};
+  },[reload]);
+  useEffect(()=>{
+    if(!latest||!pending)return;
+    let live=true;
+    const timer=setTimeout(()=>{
+      api<Job>(jobsPath+latest.id).then(job=>{
+        if(live)setJobs(list=>replaceJob(list,job));
+      }).catch(e=>{if(live)showError(e);});
+    },320);
+    return ()=>{live=false;clearTimeout(timer);};
+  },[latest,pending,reload]);
+  useEffect(()=>{
+    const list=feed.current;
+    if(list){
+      const article=list.lastElementChild;
+      if(latest?.answer&&article)list.scrollTop+=article.getBoundingClientRect().top-list.getBoundingClientRect().top;
+      else list.scrollTop=list.scrollHeight;
+    }
+  },[latest]);
+
+  async function act(action:"start"|"cancel"|"save"|"reset"){
+    if(busy||!controls||!mode)return;
+    setBusy(true);setProblem("");
+    try{
+      if(action==="reset"){
+        setJobs(await api<Job[]>("agent/reset",scope));
+        return;
+      }
+      const result=action==="start"?
+        await api<Job>("agent/start",{...scope,prompt:{method:mode.method,question:question.trim()}}):
+        await api<Job>(jobsPath+latest!.id+"/"+action,{});
+      setJobs(list=>replaceJob(list,result));
+      if(action==="start")setQuestion("");
+      if(action==="save")setControls(await api<Controls>("controls"));
+    }catch(e){showError(e);}finally{setBusy(false);}
+  }
+
+  function follow(name:string){
+    if(name==="get_security_review_summary")navigate("code");
+    else if(name==="get_regression_results")navigate("regression");
+    else if(name==="generate_report_draft")navigate("export");
+    else if(name==="list_network_alerts")navigate("logs");
+    else if(name==="correlate_saved_observations"&&selection.runs.length)document.getElementById("agent-observations")?.scrollIntoView({block:"nearest"});
+    else if(["get_investigation_notes","get_alert_detail"].includes(name)&&selection.analysis)jump();
+    else navigate("reports");
+  }
+  return <section className="ws-card agent-panel">
+    <div className="ws-line"><h2>근거 기반 조사　<small role="status">{latest?phase[latest.status]:"대기"}</small></h2>
+      <button disabled={!jobs.length||busy||pending} onClick={()=>void act("reset")}>대화 초기화</button></div>
+    <div className="agent-scope"><button onClick={()=>navigate("code")}>
+      {controls?.review?"검토 파일 "+controls.review.files+"개":"코드 검토 열기"} ↗</button>
+      <button onClick={()=>navigate("regression")}>SecurityAI 회귀 {controls?.regression.length??"…"}그룹 ↗</button>
+      <small>{mode?.method==="openai"?"질문당 최대 4회 외부 호출 · 원문 입력 주의":"오프라인 · 등록 자료에서 읽기 전용 조회"}</small>
+    </div>
+    <div className="agent-feed" ref={feed}>
+      {!jobs.length&&<div className="agent-empty"><p>어떤 자료를 함께 확인할까요?</p>
+        {suggestions.map(q=><button key={q} onClick={()=>setQuestion(q)}>{q}</button>)}</div>}
+      {jobs.map((job,i)=><article key={job.id}>
+        <p><b>{job.question}</b></p>
+        <small>{job.method==="records"?"오프라인":"OpenAI"} · {phase[job.status]} · 조회 {job.steps.length}개
+          {job.method==="openai"&&" · 요청 "+job.usage.requests+"회 · 입력 / 출력 토큰 "+(job.usage.input_tokens||"미집계")+" / "+(job.usage.output_tokens||"미집계")}</small>
+        {job.plans.map((names,n)=><div className="agent-plan" key={n}>
+          <b>{n?"추가 조회":"조회 계획"}</b> {names.join(" → ")}</div>)}
+        {job.error&&<p role="alert">{issue[job.error]||"분석을 완료하지 못했습니다."} ({job.error})</p>}
+        <Answer job={job}/>
+        {job.steps.length>0&&<details open={pending&&i===jobs.length-1}>
+          <summary>도구 호출 기록과 근거 · {job.steps.length}개</summary>
+          {job.steps.map(s=><div key={s.name} className="agent-step">
+            <div className="ws-line"><button onClick={()=>follow(s.name)}>{s.name} ↗</button>
+              <small>{job.answer?.selected.includes(s.name)?"인용 · ":""}{phase[s.status]} · {s.count}건 · {s.ms} ms</small></div>
+            <p>{s.summary}</p>
+          </div>)}
+        </details>}
+      </article>)}
+    </div>
+    {problem&&<p role="alert">{problem} <button onClick={()=>refresh(n=>n+1)}>상태 다시 조회</button></p>}
+    <form onSubmit={e=>{e.preventDefault();if(!pending&&question.trim())void act("start");}}>
+      <div className="agent-composer"><input aria-label="조사 질문" value={question} maxLength={500}
+        placeholder="선택한 근거에 대해 질문하세요" onChange={e=>setQuestion(e.target.value)}/>
+        {pending?<button type="button" disabled={busy} onClick={()=>void act("cancel")}>작업 중지</button>:
+          <button className="ws-primary" type="submit" disabled={!controls||!question.trim()||busy||!mode||selecting||!!problem}>분석 시작</button>}
+      </div>
+      {latest?.answer&&<div className="agent-scope">
+        <button type="button" disabled={latest.saved||busy} onClick={()=>void act("save")}>{latest.saved?"저장됨":"결과 저장"}</button>
+        <button type="button" onClick={()=>exportMemo(latest)}>개발자 보고서 생성 · MD</button>
+        <small>질문과 파일 원문은 저장하지 않습니다.</small></div>}
+    </form>
+    {!!controls?.saved.length&&<details><summary>저장 결과 · 최근 {controls.saved.length}건</summary>
+      {controls.saved.map(row=><details key={row.id}><summary>{row.created_at?.slice(0,19)} UTC · {phase[row.status]} · {row.method} · {row.id.slice(0,6)}</summary>
+        <Answer job={row}/><button onClick={()=>exportMemo(row)}>개발자 보고서 생성 · MD</button>
+      </details>)}</details>}
+  </section>;
+}

@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from controller import integrated
+from controller import integrated, orchestrator
 from controller import assessment_reader as evaluations
 from controller import grounded_answer as llm
 from controller.log_investigation import (
@@ -62,6 +62,7 @@ class Thread:
 class Login:
     expires: float
     method: Mode = "records"
+    workspace: orchestrator.Workspace = field(default_factory=orchestrator.Workspace)
     threads: OrderedDict = field(default_factory=OrderedDict)
 
 
@@ -73,17 +74,20 @@ class Dialogues:
         self.sessions = OrderedDict()
 
     def discard(self, token):
-        self.sessions.pop(stamp(token), None)
+        state = self.sessions.pop(stamp(token), None)
+        if state:
+            state.workspace.close()
 
     def session(self, token):
         now = time.monotonic()
         for key, state in list(self.sessions.items()):
             if state.expires <= now:
+                state.workspace.close()
                 del self.sessions[key]
         key = stamp(token)
         if key not in self.sessions:
             if len(self.sessions) >= 32:
-                self.sessions.popitem(last=False)
+                self.sessions.popitem(last=False)[1].workspace.close()
             self.sessions[key] = Login(now + self.ttl)
         self.sessions.move_to_end(key)
         return self.sessions[key]
@@ -200,6 +204,8 @@ def attach_dialogues(app, repo, owner, write_owner, model, reports, ttl):
         if choice.method == "openai" and not model:
             raise HTTPException(403, "OPENAI_CONFIGURATION")
         state = service.session(request.cookies["sl_session"])
+        if state.method != choice.method:
+            state.workspace.close()
         state.method = choice.method
         return service.mode(state)
 
@@ -212,5 +218,6 @@ def attach_dialogues(app, repo, owner, write_owner, model, reports, ttl):
         return await service.execute(user, request.cookies["sl_session"], cmd)
 
     integrated.attach(router, service, owner, write_owner)
+    orchestrator.attach(router, service, owner, write_owner)
     app.include_router(router)
     return service

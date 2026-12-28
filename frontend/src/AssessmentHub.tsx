@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { investigationRequest, writeHeaders } from "./api";
 import { type Evaluation, useAssistant } from "./Assistant";
-import Investigation from "./FindingInvestigation";
+import AgentPanel from "./AgentPanel";
 import { filtered, selectionKey, type Selection } from "./workspace.js";
 import { selection, type Cursor } from "./log-selection.js";
 import "./workspace.css";
@@ -243,7 +243,7 @@ export default function Workspace(props:Props){
     {controls}{actions}
     {data?.error&&<p className="log-alert">{data.error}</p>}
     {!data&&<p>저장 자료를 확인하고 있습니다…</p>}
-    {view&&area==="chat"&&<Investigation key={JSON.stringify(scope)+refresh} workspace={scope}/>}
+    {view&&area==="chat"&&<AgentPanel key={JSON.stringify(scope)+refresh} selection={scope} jump={()=>jump(scope.number)}/>}
     {view&&area==="export"&&view.preview&&<Download key={view.preview.digest} preview={view.preview} selection={scope}/>}
     {view&&!first&&area!=="chat"&&<p>평가 A를 선택하세요. 비교하려면 같은 조건의 후속 평가를 B로 선택하세요.</p>}
     {view?.comparison&&<section className="ws-compare" data-status={view.comparison.status}>
@@ -255,6 +255,6 @@ export default function Workspace(props:Props){
       <p>근거 {view.alert.evidence_count}건 중 첫 페이지</p>
       <code>{view.alert.event_ids.join(" / ")}</code>
       <p><button onClick={()=>jump(view.alert!.number)}>근거와 메모 열기</button></p></details>}
-    {view&&first&&area!=="export"&&<Defense obs={view.observation} sel={scope} range={range} setRange={setRange} jump={jump}/>}
+    {view&&first&&area!=="export"&&<div id="agent-observations"><Defense obs={view.observation} sel={scope} range={range} setRange={setRange} jump={jump}/></div>}
   </div>;
 }
