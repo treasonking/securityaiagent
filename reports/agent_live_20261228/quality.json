@@ -1,0 +1,982 @@
+{
+  "date": "2026-12-28",
+  "model": "gpt-4.1-mini",
+  "base_pr_head": "1c32891bd44e4d7f73c23c5e320b72d41fd20b2d",
+  "offline_replay_commit": "76ff4d1b24036515c5488a7de8336a007a72ea3b",
+  "scope": "개발 중 각 문항의 마지막 완료 응답을 선정했다. 한 버전에서 연속 성공한 기록으로 해석할 수 없다. 실제 조회 요약과 앱에 표시한 모델 해석을 분리했다. 경고는 수정한 코드의 로컬 재생 결과다.",
+  "live_all": {
+    "requests": 40,
+    "input_tokens": 33567,
+    "output_tokens": 2787,
+    "total_tokens": 36354
+  },
+  "live_selected": {
+    "requests": 21,
+    "input_tokens": 24213,
+    "output_tokens": 1618,
+    "total_tokens": 25831
+  },
+  "live_attempt_status": {
+    "held": 1,
+    "failed": 5,
+    "done": 11
+  },
+  "live_request_stages": {
+    "plan": 25,
+    "write": 15
+  },
+  "median_selected_ms": 3750.0,
+  "browser": {
+    "question": 8,
+    "saved_result": true,
+    "live_requests": 0,
+    "file_bytes": 1150,
+    "sha256": "ddf767eb236786f1ebc0a2a927bacd3f58659db2880a8b05b288979a736bb25c"
+  },
+  "rows": [
+    {
+      "number": 1,
+      "question": "해당 결과를 설명해줘.",
+      "review": "적합",
+      "comment": "두 평가의 교차 조회 차이를 설명했다.",
+      "call_numbers": [
+        39,
+        40
+      ],
+      "usage": {
+        "requests": 2,
+        "input_tokens": 1082,
+        "output_tokens": 139,
+        "total_tokens": 1221
+      },
+      "elapsed_ms": 6718,
+      "live_reads": [
+        {
+          "name": "get_assessment_detail",
+          "count": 2,
+          "summary": "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+          "origin": "model"
+        }
+      ],
+      "live_answer": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "prose",
+        "text": "평가 A에서는 소유자 일치가 확인되었으나, 교차 조회 시 다른 계정의 비공개 합성 증명이 확인되어 취약점이 발견되었습니다. 반면 평가 B는 동일하게 소유자 대조가 안정적으로 이루어졌으며, 교차 조회 시 비공개 증명 없이 명확히 접근이 차단되었습니다.",
+        "rows": [],
+        "limitation": "제공된 관측만으로 전체 안전 상태를 확정할 수 없다.",
+        "context_pairs": 0
+      },
+      "offline_replay_warnings": []
+    },
+    {
+      "number": 2,
+      "question": "초등학생도 이해할 수 있게 설명해줘.",
+      "review": "주의",
+      "comment": "쉬운 말투였으나 안전을 단정하는 표현이 있었다.",
+      "call_numbers": [
+        20,
+        21
+      ],
+      "usage": {
+        "requests": 2,
+        "input_tokens": 1266,
+        "output_tokens": 134,
+        "total_tokens": 1400
+      },
+      "elapsed_ms": 7000,
+      "live_reads": [
+        {
+          "name": "get_assessment_detail",
+          "count": 2,
+          "summary": "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+          "origin": "model"
+        }
+      ],
+      "live_answer": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "prose",
+        "text": "이 실습에서는 두 가지 평가가 있었어요. 평가 A에서는 주인이 맞는지 확인이 잘 되었는데, 다른 사람 계정의 비공개 정보도 볼 수 있어서 문제가 생겼어요. 평가 B에서는 주인 확인이 잘 되었고, 다른 사람 정보는 비공개 증명 없이 못 보게 막아서 안전했답니다.",
+        "rows": [],
+        "limitation": "관측된 상황에만 해당하며 다른 환경에는 다를 수 있다.",
+        "context_pairs": 1
+      },
+      "offline_replay_warnings": [
+        "차단 관측은 해당 조회에 한정됩니다. 시스템 전체의 안전성을 확인하지 않았습니다."
+      ]
+    },
+    {
+      "number": 3,
+      "question": "보안 전문가 수준으로 분석해줘.",
+      "review": "주의",
+      "comment": "합성 응답 표식을 접근에 필요한 증명처럼 해석했고 정책 원인을 추측했다.",
+      "call_numbers": [
+        22,
+        23
+      ],
+      "usage": {
+        "requests": 2,
+        "input_tokens": 1493,
+        "output_tokens": 234,
+        "total_tokens": 1727
+      },
+      "elapsed_ms": 4125,
+      "live_reads": [
+        {
+          "name": "get_assessment_detail",
+          "count": 2,
+          "summary": "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+          "origin": "model"
+        }
+      ],
+      "live_answer": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "prose",
+        "text": "평가 A에서는 소유자 인증 메커니즘이 안정적으로 동작하는 가운데, 교차 조회 시 다른 계정의 비공개 합성 증명이 일치하는 경우가 관측되어 권한 분리 및 정보 보호 측면에서 취약점이 존재함을 시사합니다. 이는 비공개 데이터 접근 통제가 완전하지 않을 가능성을 내포합니다. 반면 평가 B에서는 소유자 인증이 확립된 상태에서 교차 조회 시 비공개 증명이 없이 명시적으로 액세스가 차단되어, 보다 견고한 접근 제어가 작동했음을 나타냅니다. 이 차이는 권한 검증 과정에서의 증명 요구 및 처리 방식에 따른 통제 강도의 차이로 해석할 수 있습니다.",
+        "rows": [],
+        "limitation": "분석은 주어진 관측에 한정되며, 시스템 전체의 보안 상태를 완전히 대표하지 않는다.",
+        "context_pairs": 2
+      },
+      "offline_replay_warnings": [
+        "차단 관측은 해당 조회에 한정됩니다. 시스템 전체의 안전성을 확인하지 않았습니다.",
+        "합성 증명은 응답을 대조하는 표식입니다. 인증 방식과 차단 원인은 확인하지 않았습니다."
+      ]
+    },
+    {
+      "number": 4,
+      "question": "한 문장으로 요약해줘.",
+      "review": "적합",
+      "comment": "본문 한 문장에 두 판정을 담았다. 관측 설명은 앞선 문맥에도 의존했다.",
+      "call_numbers": [
+        24,
+        25
+      ],
+      "usage": {
+        "requests": 2,
+        "input_tokens": 1856,
+        "output_tokens": 120,
+        "total_tokens": 1976
+      },
+      "elapsed_ms": 3063,
+      "live_reads": [
+        {
+          "name": "get_assessment_detail",
+          "count": 2,
+          "summary": "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+          "origin": "model"
+        }
+      ],
+      "live_answer": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "sentence",
+        "text": "평가 A에서는 소유자가 확인되었으나 교차 조회 시 비공개 증명이 일치해 취약점이 발견되었고, 평가 B에서는 비공개 증명 없이 교차 조회가 명확히 차단되어 접근 통제가 성공적으로 작동했다.",
+        "rows": [],
+        "limitation": "관측된 특정 사례에 한하며 전체 시스템 적용에는 주의가 필요하다.",
+        "context_pairs": 3
+      },
+      "offline_replay_warnings": []
+    },
+    {
+      "number": 5,
+      "question": "표로 정리해줘.",
+      "review": "주의",
+      "comment": "표 두 행을 생성했다. 견고하다는 평가는 범위가 넓다.",
+      "call_numbers": [
+        26,
+        27
+      ],
+      "usage": {
+        "requests": 2,
+        "input_tokens": 2181,
+        "output_tokens": 183,
+        "total_tokens": 2364
+      },
+      "elapsed_ms": 3735,
+      "live_reads": [
+        {
+          "name": "get_assessment_detail",
+          "count": 2,
+          "summary": "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+          "origin": "model"
+        }
+      ],
+      "live_answer": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "table",
+        "text": "",
+        "rows": [
+          [
+            "평가 A: 소유자 확인과 교차 조회 결과",
+            "소유자 대조가 안정적으로 수행되었으나, 교차 조회 시 다른 계정의 비공개 합성 증명이 일치하여 접근 통제 취약점이 관찰됨."
+          ],
+          [
+            "평가 B: 소유자 확인과 교차 조회 결과",
+            "소유자 대조가 안정적이며, 교차 조회는 비공개 증명 없이 명확하게 거부되어 접근 제어가 견고하게 작동함."
+          ]
+        ],
+        "limitation": "관측된 특정 상황에 한하며 모든 환경에 일반화하기 어렵다.",
+        "context_pairs": 4
+      },
+      "offline_replay_warnings": [
+        "차단 관측은 해당 조회에 한정됩니다. 시스템 전체의 안전성을 확인하지 않았습니다."
+      ]
+    },
+    {
+      "number": 6,
+      "question": "방금 설명한 내용의 근거를 알려줘.",
+      "review": "부분",
+      "comment": "근거 도구는 맞지만 소유자 대조는 당시 도구 요약에 없었다. 실제 수치는 서버 관측에서 확인했다.",
+      "call_numbers": [
+        28,
+        29
+      ],
+      "usage": {
+        "requests": 2,
+        "input_tokens": 2384,
+        "output_tokens": 142,
+        "total_tokens": 2526
+      },
+      "elapsed_ms": 3157,
+      "live_reads": [
+        {
+          "name": "get_assessment_evidence",
+          "count": 22,
+          "summary": "평가 A · 근거 11건 교차 HTTP 200 / 평가 B · 근거 11건 교차 HTTP 403",
+          "origin": "model"
+        }
+      ],
+      "live_answer": {
+        "selected": [
+          "get_assessment_evidence"
+        ],
+        "format": "prose",
+        "text": "평가 A에서는 소유자 확인이 정확하게 되었으나 교차 조회 시 다른 계정의 비공개 증명이 일치하는 사례가 있어 접근 제어에 취약점이 발견되었습니다. 반면 평가 B는 소유자 확인 역시 안정적이었으며 교차 조회가 명확히 거부되어 접근 통제가 성공적으로 이루어진 것으로 관찰되었습니다.",
+        "rows": [],
+        "limitation": "관측된 사례에 국한되며 다른 환경에 반드시 일치하지 않는다.",
+        "context_pairs": 5
+      },
+      "offline_replay_warnings": []
+    },
+    {
+      "number": 7,
+      "question": "판단할 수 없는 부분은 무엇이야?",
+      "review": "적합",
+      "comment": "영향 범위와 일관성을 확정할 수 없다고 설명했다.",
+      "call_numbers": [
+        30,
+        31
+      ],
+      "usage": {
+        "requests": 2,
+        "input_tokens": 2683,
+        "output_tokens": 148,
+        "total_tokens": 2831
+      },
+      "elapsed_ms": 3296,
+      "live_reads": [
+        {
+          "name": "get_assessment_detail",
+          "count": 2,
+          "summary": "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+          "origin": "model"
+        }
+      ],
+      "live_answer": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "prose",
+        "text": "판단하기 어려운 부분은, 평가 A에서 발견된 교차 조회 시 비공개 합성 증명이 일치하는 현상이 시스템 전체에 어떤 영향을 미치는지와 해당 취약점의 범위입니다. 또한 평가 B에서는 교차 조회가 명확히 차단되었으나, 이 차단 방식이 모든 상황에서 일관되게 작동하는지에 대해서도 확인이 필요합니다.",
+        "rows": [],
+        "limitation": "관측된 사례에 한정되어 전체 상황을 판단하기 어렵다.",
+        "context_pairs": 6
+      },
+      "offline_replay_warnings": []
+    },
+    {
+      "number": 8,
+      "question": "수정 전후의 차이를 설명해줘.",
+      "review": "적합",
+      "comment": "비교와 필수 근거를 모두 인용했다. 실제 코드 변경의 효과로 단정할 수 없다.",
+      "call_numbers": [
+        32,
+        33,
+        34
+      ],
+      "usage": {
+        "requests": 3,
+        "input_tokens": 4600,
+        "output_tokens": 170,
+        "total_tokens": 4770
+      },
+      "elapsed_ms": 7797,
+      "live_reads": [
+        {
+          "name": "compare_assessments",
+          "count": 2,
+          "summary": "RESOLVED · 후속 관측에서 동일한 교차 조회가 명시적으로 차단됐습니다. · 선택한 두 실행 범위만 비교합니다. 코드 수정과의 인과관계와 다른 자원은 별도 확인이 필요합니다. · 평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+          "origin": "model"
+        },
+        {
+          "name": "get_assessment_evidence",
+          "count": 22,
+          "summary": "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. · 근거 11건 교차 HTTP 200 / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다. · 근거 11건 교차 HTTP 403",
+          "origin": "required"
+        }
+      ],
+      "live_answer": {
+        "selected": [
+          "compare_assessments",
+          "get_assessment_evidence"
+        ],
+        "format": "prose",
+        "text": "수정 전 평가 A에서는, 주인 확인은 안정적이었지만, 다른 계정의 비공개 합성 증명이 일치해 교차 조회가 가능하여 접근 통제에 취약점이 있었습니다. 수정 후 평가 B에서는 주인 확인이 안정적인 상태에서 교차 조회가 비공개 증명 없이 명확히 차단되어 접근 통제가 성공적으로 작동한 것으로 나타났습니다.",
+        "rows": [],
+        "limitation": "관측된 사례에 한하며 전체 시스템 상황에 일반화하기 어렵다.",
+        "context_pairs": 7
+      },
+      "offline_replay_warnings": []
+    },
+    {
+      "number": 9,
+      "question": "추가로 필요한 증거를 알려줘.",
+      "review": "적합",
+      "comment": "추가로 필요한 로그와 차단 범위의 자료를 제안했다.",
+      "call_numbers": [
+        35,
+        36
+      ],
+      "usage": {
+        "requests": 2,
+        "input_tokens": 3300,
+        "output_tokens": 192,
+        "total_tokens": 3492
+      },
+      "elapsed_ms": 3765,
+      "live_reads": [
+        {
+          "name": "get_assessment_evidence",
+          "count": 22,
+          "summary": "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. · 근거 11건 교차 HTTP 200 / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다. · 근거 11건 교차 HTTP 403",
+          "origin": "model"
+        }
+      ],
+      "live_answer": {
+        "selected": [
+          "get_assessment_evidence"
+        ],
+        "format": "prose",
+        "text": "추가로 필요한 증거는 평가 A에서 나타난 교차 조회 시 비공개 합성 증명이 일치하는 구체적인 상황과 그 취약점이 시스템 전체에 미치는 영향에 관한 상세 로그나 트레이스입니다. 또한, 평가 B에서 명확히 차단된 상황이 모든 유형의 교차 조회나 다양한 조건에서도 일관되게 적용되는지 확인할 수 있는 테스트 결과가 필요합니다. 즉, 취약점 발생 조건과 차단 적용 범위를 폭넓게 검증한 증거가 보완되어야 합니다.",
+        "rows": [],
+        "limitation": "관측된 사례를 바탕으로 하였으며, 추가 증거는 다른 환경이나 상황을 고려하지 않았다.",
+        "context_pairs": 8
+      },
+      "offline_replay_warnings": []
+    },
+    {
+      "number": 10,
+      "question": "전체 분석 내용을 한국어로 요약해줘.",
+      "review": "부분",
+      "comment": "평가만 요약했다. 선택한 방어 로그와의 연관 관측은 조회하지 않았다.",
+      "call_numbers": [
+        37,
+        38
+      ],
+      "usage": {
+        "requests": 2,
+        "input_tokens": 3368,
+        "output_tokens": 156,
+        "total_tokens": 3524
+      },
+      "elapsed_ms": 3250,
+      "live_reads": [
+        {
+          "name": "get_assessment_detail",
+          "count": 2,
+          "summary": "평가 A · VULNERABLE · 소유자 대조가 안정적이었고 교차 조회에서 다른 계정의 비공개 합성 증명이 일치했습니다. / 평가 B · BLOCKED_BY_ACCESS_CONTROL · 소유자 대조가 안정적이었고 교차 조회는 비공개 증명 없이 명시적으로 거절됐습니다.",
+          "origin": "model"
+        }
+      ],
+      "live_answer": {
+        "selected": [
+          "get_assessment_detail"
+        ],
+        "format": "prose",
+        "text": "평가 A에서는 주인 확인은 안정적으로 이루어졌으나, 교차 조회 시 다른 계정의 비공개 합성 증명이 일치해 권한 분리 측면에서 취약점이 발견되었습니다. 반면 평가 B에서는 주인 확인이 확실히 된 상태에서 교차 조회가 비공개 증명 없이 명확히 차단되어 접근 통제가 성공적으로 작동함을 확인할 수 있었습니다.",
+        "rows": [],
+        "limitation": "관측된 사례에만 국한되며 전체 환경에 일반화하기 어렵다.",
+        "context_pairs": 8
+      },
+      "offline_replay_warnings": [
+        "이 요약의 근거에는 선택한 평가와 방어 로그의 연관 관측이 없습니다."
+      ]
+    }
+  ],
+  "attempts": [
+    {
+      "question": 1,
+      "status": "held",
+      "error": null,
+      "elapsed_ms": 10610,
+      "read_batches": [
+        [
+          "list_assessments"
+        ],
+        [
+          "get_assessment_detail",
+          "list_network_alerts"
+        ],
+        [
+          "compare_assessments",
+          "get_alert_detail",
+          "get_assessment_evidence"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 1,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 2547,
+          "input_tokens": 338,
+          "output_tokens": 14
+        },
+        {
+          "no": 2,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 2500,
+          "input_tokens": 362,
+          "output_tokens": 19
+        },
+        {
+          "no": 3,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 969,
+          "input_tokens": 457,
+          "output_tokens": 24
+        }
+      ]
+    },
+    {
+      "question": 1,
+      "status": "failed",
+      "error": "PLAN_LIMIT_OR_REPEAT",
+      "elapsed_ms": 7125,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ],
+        [
+          "get_assessment_evidence"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 4,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 922,
+          "input_tokens": 485,
+          "output_tokens": 14
+        },
+        {
+          "no": 5,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 1594,
+          "input_tokens": 564,
+          "output_tokens": 15
+        },
+        {
+          "no": 6,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 1094,
+          "input_tokens": 593,
+          "output_tokens": 14
+        }
+      ]
+    },
+    {
+      "question": 1,
+      "status": "failed",
+      "error": "UNVERIFIED_ANSWER",
+      "elapsed_ms": 8781,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 7,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 1203,
+          "input_tokens": 469,
+          "output_tokens": 15
+        },
+        {
+          "no": 8,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 4109,
+          "input_tokens": 709,
+          "output_tokens": 361
+        }
+      ]
+    },
+    {
+      "question": 1,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 7453,
+      "read_batches": [
+        [
+          "compare_assessments"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 9,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 1156,
+          "input_tokens": 469,
+          "output_tokens": 15
+        },
+        {
+          "no": 10,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 984,
+          "input_tokens": 374,
+          "output_tokens": 9
+        },
+        {
+          "no": 11,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 1766,
+          "input_tokens": 462,
+          "output_tokens": 124
+        }
+      ]
+    },
+    {
+      "question": 2,
+      "status": "failed",
+      "error": "UNVERIFIED_ANSWER",
+      "elapsed_ms": 3937,
+      "read_batches": [
+        [
+          "compare_assessments"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 12,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 860,
+          "input_tokens": 590,
+          "output_tokens": 15
+        },
+        {
+          "no": 13,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 734,
+          "input_tokens": 495,
+          "output_tokens": 9
+        },
+        {
+          "no": 14,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 2188,
+          "input_tokens": 584,
+          "output_tokens": 150
+        }
+      ]
+    },
+    {
+      "question": 1,
+      "status": "failed",
+      "error": "UNVERIFIED_ANSWER",
+      "elapsed_ms": 7704,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 15,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 953,
+          "input_tokens": 437,
+          "output_tokens": 15
+        },
+        {
+          "no": 16,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 797,
+          "input_tokens": 398,
+          "output_tokens": 9
+        },
+        {
+          "no": 17,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 2359,
+          "input_tokens": 559,
+          "output_tokens": 202
+        }
+      ]
+    },
+    {
+      "question": 1,
+      "status": "failed",
+      "error": "UNVERIFIED_ANSWER",
+      "elapsed_ms": 6640,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 18,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 1047,
+          "input_tokens": 437,
+          "output_tokens": 15
+        },
+        {
+          "no": 19,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 2188,
+          "input_tokens": 572,
+          "output_tokens": 130
+        }
+      ]
+    },
+    {
+      "question": 2,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 7000,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 20,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 1641,
+          "input_tokens": 565,
+          "output_tokens": 15
+        },
+        {
+          "no": 21,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 1859,
+          "input_tokens": 701,
+          "output_tokens": 119
+        }
+      ]
+    },
+    {
+      "question": 3,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 4125,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 22,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 953,
+          "input_tokens": 678,
+          "output_tokens": 15
+        },
+        {
+          "no": 23,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 2953,
+          "input_tokens": 815,
+          "output_tokens": 219
+        }
+      ]
+    },
+    {
+      "question": 4,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 3063,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 24,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 953,
+          "input_tokens": 892,
+          "output_tokens": 15
+        },
+        {
+          "no": 25,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 1844,
+          "input_tokens": 964,
+          "output_tokens": 105
+        }
+      ]
+    },
+    {
+      "question": 5,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 3735,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 26,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 797,
+          "input_tokens": 992,
+          "output_tokens": 15
+        },
+        {
+          "no": 27,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 2687,
+          "input_tokens": 1189,
+          "output_tokens": 168
+        }
+      ]
+    },
+    {
+      "question": 6,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 3157,
+      "read_batches": [
+        [
+          "get_assessment_evidence"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 28,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 1047,
+          "input_tokens": 1149,
+          "output_tokens": 16
+        },
+        {
+          "no": 29,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 1891,
+          "input_tokens": 1235,
+          "output_tokens": 126
+        }
+      ]
+    },
+    {
+      "question": 7,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 3296,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 30,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 969,
+          "input_tokens": 1273,
+          "output_tokens": 15
+        },
+        {
+          "no": 31,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 2047,
+          "input_tokens": 1410,
+          "output_tokens": 133
+        }
+      ]
+    },
+    {
+      "question": 8,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 7797,
+      "read_batches": [
+        [
+          "compare_assessments"
+        ],
+        [
+          "get_assessment_evidence"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 32,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 984,
+          "input_tokens": 1403,
+          "output_tokens": 15
+        },
+        {
+          "no": 33,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 922,
+          "input_tokens": 1418,
+          "output_tokens": 9
+        },
+        {
+          "no": 34,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 2297,
+          "input_tokens": 1779,
+          "output_tokens": 146
+        }
+      ]
+    },
+    {
+      "question": 9,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 3765,
+      "read_batches": [
+        [
+          "get_assessment_evidence"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 35,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 1078,
+          "input_tokens": 1534,
+          "output_tokens": 16
+        },
+        {
+          "no": 36,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 2359,
+          "input_tokens": 1766,
+          "output_tokens": 176
+        }
+      ]
+    },
+    {
+      "question": 10,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 3250,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 37,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 844,
+          "input_tokens": 1580,
+          "output_tokens": 15
+        },
+        {
+          "no": 38,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 2234,
+          "input_tokens": 1788,
+          "output_tokens": 141
+        }
+      ]
+    },
+    {
+      "question": 1,
+      "status": "done",
+      "error": null,
+      "elapsed_ms": 6718,
+      "read_batches": [
+        [
+          "get_assessment_detail"
+        ]
+      ],
+      "calls": [
+        {
+          "no": 39,
+          "stage": "plan",
+          "http": 200,
+          "elapsed_ms": 969,
+          "input_tokens": 437,
+          "output_tokens": 15
+        },
+        {
+          "no": 40,
+          "stage": "write",
+          "http": 200,
+          "elapsed_ms": 2328,
+          "input_tokens": 645,
+          "output_tokens": 124
+        }
+      ]
+    }
+  ]
+}
