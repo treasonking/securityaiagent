@@ -24,3 +24,4 @@
 .agent-panel form{position:sticky;bottom:0;background:white;padding:6px 0;border-top:1px solid #d8e2dd}
 .log-rail .ai-nav{flex-shrink:0}
 @media(max-width:760px){.review-files{grid-template-columns:minmax(0,1fr)}.agent-scope small{margin:0}.review-table table{min-width:540px}}
+.agent-warning{border-left:3px solid #bb711e;background:#fff5e1;color:#693a0d;padding:8px 12px}

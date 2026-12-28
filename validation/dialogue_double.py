@@ -56,6 +56,11 @@ def intercept(log):
         if payload["question"] == "한도 오류":
             return httpx.Response(429, json={"error": {"message": "internal provider detail"}})
         data = completion(payload)
+        fields = body["text"]["format"]["schema"]["properties"]
+        if "review_after" in fields:
+            data = dict(tools=data["tools"], review_after=data.get("review_after", True))
+        if "basis" in fields:
+            data = {**{k: v for k, v in data.items() if k in fields}, "basis": data.get("basis", list(payload["facts"]))}
         if "facts" in payload and payload["question"] == "인용 오류":
             data["references"] = ["invented"]
         if "facts" in payload and payload["question"] == "수치 오류":

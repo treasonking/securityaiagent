@@ -55,7 +55,7 @@ class Sources:
     def get_assessment_evidence(self):
         items = self.selected()
         count = sum(len(i["evidence"]) for i in items)
-        return Result(count, " / ".join(f"평가 {k} · 근거 {len(i['evidence'])}건 " + " ".join(
+        return Result(count, " / ".join(f"평가 {k} · {i['verdict']} · {i['detail']} · 근거 {len(i['evidence'])}건 " + " ".join(
             f"교차 HTTP {e['status']}" for e in i["evidence"] if e["cross"]) for k, i in zip("AB", items))
             or "평가를 선택하세요.", bool(count) and all(i["state"] == "consistent" for i in items))
 
@@ -64,8 +64,11 @@ class Sources:
         if len(items) != 2:
             return Result(len(items), "비교할 평가 두 건이 필요합니다.", False)
         comp = reader.compare(*items)
-        return Result(2, " · ".join(comp[k] for k in ("status", "reason", "limit")),
-                      comp["status"] not in ("NOT_COMPARABLE", "INCONCLUSIVE"))
+        comparable = comp["status"] not in ("NOT_COMPARABLE", "INCONCLUSIVE")
+        summary = " · ".join(comp[k] for k in ("status", "reason", "limit"))
+        if comparable:
+            summary += " · " + self.get_assessment_detail().summary
+        return Result(2, summary, comparable)
 
     def list_network_alerts(self):
         if self.scope.analysis:

@@ -46,11 +46,9 @@ def scripted(payload):
         if not reads:
             tools = (["compare_assessments"] if n == 7 else ["get_assessment_evidence"]
                      if n in (5, 8) else ["get_assessment_detail"])
+            if n in (4, 9):
+                tools.append("get_assessment_evidence" if n == 4 else "correlate_saved_observations")
         elif "compare_assessments" in reads and "RESOLVED" in reads["compare_assessments"] and len(reads) == 1:
-            tools = ["get_assessment_evidence"]
-        elif n == 9 and len(reads) == 1:
-            tools = ["correlate_saved_observations"]
-        elif n == 4 and len(reads) == 1:
             tools = ["get_assessment_evidence"]
         else:
             tools = []
@@ -81,7 +79,8 @@ async def run(folder, live, cap):
         elapsed = round((time.perf_counter() - start) * 1000, 1)
         attempts += job.usage["requests"]
         rows.append(dict(question=question, status=job.status, error=job.error, ms=elapsed,
-                         tokens=job.usage if live else None, tools=job.plans, result=job.answer))
+                         tokens=job.usage if live else None, tools=job.plans,
+                         observations=job.steps, result=job.answer))
         if job.status != "done":
             break
         history.append(job)

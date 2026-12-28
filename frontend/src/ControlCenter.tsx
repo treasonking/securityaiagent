@@ -9,10 +9,10 @@ type Observation = {
 };
 type Review = {id:string; files:number; lines:number; findings:Observation[]; unknown:string[]};
 type Check = {key:string; label:string; cases:number; previous:number; before:string; after:string; change:string};
-export type Step = {name:string; status:string; summary:string; count:number; ms:number};
+export type Step = {name:string; origin?:"model"|"required"|"local"; status:string; summary:string; count:number; ms:number};
 export type Saved = {
   id:string; created_at?:string; method:string; status:string; steps:Step[];
-  answer:null|{format:string; text:string; rows:string[][]; limitation:string; selected:string[]};
+  answer:null|{format:string; text:string; rows:string[][]; limitation:string; warnings?:string[]; selected:string[]};
 };
 export type Controls = {review:Review|null; regression:Check[]; saved:Saved[]};
 export const api = <T,>(path:string, body?:unknown) => investigationRequest<T>("/assistant/"+path,body);
@@ -29,10 +29,18 @@ export function exportMemo(job:Saved){
 export function Answer({job}:{job:Saved}){
   const a=job.answer;
   if(!a)return null;
+  const external=job.method==="openai"&&job.status==="done";
   return <>
+    {external&&<><h3>모델 해석</h3>
+      {a.warnings?.map(note=><p role="note" className="agent-warning" key={note}>{note}</p>)}</>}
     {a.format==="table"?<table><tbody>{a.rows.map(([name,text],n)=>
       <tr key={n}><th>{name}</th><td>{text}</td></tr>)}</tbody></table>:<p className="agent-answer">{a.text}</p>}
     <small>{a.limitation}</small>
+    {external&&<section aria-label="인용한 관측">
+      <h3>저장 자료에서 확인한 근거</h3>
+      {job.steps.filter(s=>a.selected.includes(s.name)).map(s=><p key={s.name}>{s.summary}</p>)}
+      <small>합성 평가의 증명은 응답을 대조하는 표식입니다. 관측만으로 실제 피해나 정책 변경의 원인을 확인할 수 없습니다.</small>
+    </section>}
   </>;
 }
 

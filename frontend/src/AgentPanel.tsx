@@ -110,7 +110,7 @@ export default function AgentPanel({selection,jump}:{selection:Selection;jump:()
           <summary>도구 호출 기록과 근거 · {job.steps.length}개</summary>
           {job.steps.map(s=><div key={s.name} className="agent-step">
             <div className="ws-line"><button onClick={()=>follow(s.name)}>{s.name} ↗</button>
-              <small>{job.answer?.selected.includes(s.name)?"인용 · ":""}{phase[s.status]} · {s.count}건 · {s.ms} ms</small></div>
+              <small>{s.origin==="required"?"서버 필수 대조 · ":s.origin==="model"?"모델 선택 · ":s.origin==="local"?"오프라인 선택 · ":""}{job.answer?.selected.includes(s.name)?"인용 · ":""}{phase[s.status]} · {s.count}건 · {s.ms} ms</small></div>
             <p>{s.summary}</p>
           </div>)}
         </details>}

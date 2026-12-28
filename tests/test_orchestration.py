@@ -5,7 +5,7 @@ import time
 import pytest
 
 from controller import code_review, security_controls
-from controller.orchestrator import Plan
+from controller.orchestrator import FirstRead, Plan
 from scripts.serve_offline_logs import offline_app
 from tests.test_dialogue import API, assistant, login, mode, connect
 from tests.test_integrated import loaded
@@ -73,6 +73,8 @@ def test_cancel_and_repeat(assistant, monkeypatch):
     sel = loaded(c)
 
     async def repeat(*args, **kwargs):
+        if args[2] is FirstRead:
+            return FirstRead(tools=["list_network_alerts"], review_after=True)
         return Plan(tools=["list_network_alerts"], done=False)
 
     monkeypatch.setattr("controller.orchestrator.run_structured", repeat)
@@ -178,10 +180,11 @@ def test_types_and_reference_are_not_literal_credentials():
         assert "NotForOutput" not in str(result)
 
 def test_sentence_after_fact_expansion(assistant, monkeypatch):
-    c, _, _ = assistant
+    c, _, log = assistant
     monkeypatch.setattr("validation.dialogue_double.completion", scripted)
     mode(c)
     answer = run(c, loaded(c), PROMPTS[3], "openai")["answer"]
+    assert "교차 조회" in log[-1]["facts"]["get_assessment_detail"]
     assert answer["format"] == "sentence" and answer["text"].count(".") == 1
     assert all(value in answer["text"] for value in ("VULNERABLE", "BLOCKED_BY_ACCESS_CONTROL"))
     from controller import grounded_answer as llm
@@ -191,3 +194,102 @@ def test_sentence_after_fact_expansion(assistant, monkeypatch):
                    facts=dict(summary="관측 간격 0.5초. 같은 장비입니다."))
     rendered = llm.validate(result, payload)["text"]
     assert "0.5초" in rendered and ". " not in rendered
+
+
+def test_direct_read_does_not_expand_and_ordinals_are_bound(assistant, monkeypatch):
+    c, _, log = assistant
+    mode(c)
+    sel = loaded(c)
+
+    def reply(payload):
+        if "available" in payload:
+            return dict(tools=["get_assessment_detail"], review_after=True)
+        return dict(text="첫 번째 결과는 허용이고 두 번째 평가는 거절입니다.",
+                    limitation="선택 범위", references=payload["references"])
+
+    monkeypatch.setattr("validation.dialogue_double.completion", reply)
+    job = run(c, sel, "쉽게 설명해줘", "openai")
+    assert job["status"] == "done"
+    assert job["answer"]["text"] == "평가 A는 허용이고 평가 B는 거절입니다."
+    assert len(log) == 2 and job["steps"][0]["origin"] == "model"
+    assert run(c, dict(sel, runs=sel["runs"][:1]), "설명", "openai")["error"] == "UNVERIFIED_ANSWER"
+
+
+def test_model_finish_still_requires_comparison_support(assistant, monkeypatch):
+    c, _, log = assistant
+    mode(c)
+    sel = loaded(c)
+
+    def reply(payload):
+        if "available" in payload:
+            if not payload["results"]:
+                return dict(tools=["compare_assessments"], review_after=False)
+            return dict(done=True, tools=[])
+        return dict(text="평가 A에서는 교차 조회가 가능했고 평가 B는 차단되었습니다.",
+                    limitation="해당 관측에 한정합니다.", references=payload["references"])
+
+    monkeypatch.setattr("validation.dialogue_double.completion", reply)
+    job = run(c, sel, "수정 전후의 차이", "openai")
+    assert job["status"] == "done" and len(log) == 3
+    assert [(s["name"], s["origin"]) for s in job["steps"]] == [
+        ("compare_assessments", "model"), ("get_assessment_evidence", "required")]
+    assert job["steps"][1]["count"] == 22
+    assert all(t in job["steps"][1]["summary"] for t in ("HTTP 200", "HTTP 403"))
+    assert not set(sel["runs"]) & set(log[-1]["references"])
+
+
+@pytest.mark.parametrize("basis,text", [
+    (["unknown"], "요약입니다."),
+    (["get_assessment_detail"] * 2, "요약입니다."),
+    (["get_assessment_detail"], "두 번 실패했습니다."),
+    (["get_assessment_detail"], "등록되지 않은 사건 E999입니다."),
+])
+def test_separate_source_keys_do_not_waive_checks(assistant, monkeypatch, basis, text):
+    c, _, _ = assistant
+    mode(c)
+
+    def reply(payload):
+        if "available" in payload:
+            return dict(tools=["get_assessment_detail"])
+        return dict(basis=basis, text=text, limitation="확인 필요", references=payload["references"])
+
+    monkeypatch.setattr("validation.dialogue_double.completion", reply)
+    job = run(c, loaded(c), "분석해줘", "openai")
+    assert job["error"] == "UNVERIFIED_ANSWER"
+    assert c.post(API + "/agent/jobs/" + job["id"] + "/save").status_code == 409
+
+
+def test_overstatement_and_mechanism_warning(assistant, monkeypatch):
+    c, _, _ = assistant
+    mode(c)
+
+    def reply(payload):
+        if "available" in payload:
+            return dict(tools=["get_assessment_detail"])
+        return dict(text="평가 B는 안전했답니다. 증명 요구가 있었을 수 있습니다.",
+                    limitation="범위 한정", references=payload["references"])
+
+    monkeypatch.setattr("validation.dialogue_double.completion", reply)
+    job = run(c, loaded(c), "결과", "openai")
+    assert len(job["answer"]["warnings"]) == 2
+
+
+def test_combined_summary_distinguishes_missing_correlation(assistant, monkeypatch):
+    c, _, _ = assistant
+    mode(c)
+    sel = loaded(c)
+
+    def partial(payload):
+        if "available" in payload:
+            return dict(tools=["get_assessment_detail"], review_after=False)
+        return dict(text="평가 결과를 요약했습니다.", limitation="평가에 한정합니다.",
+                    references=payload["references"])
+
+    monkeypatch.setattr("validation.dialogue_double.completion", partial)
+    limited = run(c, sel, PROMPTS[9], "openai")
+    assert "연관 관측이 없습니다" in limited["answer"]["warnings"][0]
+    assert limited["answer"]["selected"] == ["get_assessment_detail"]
+    monkeypatch.setattr("validation.dialogue_double.completion", scripted)
+    combined = run(c, sel, PROMPTS[9], "openai")
+    assert "correlate_saved_observations" in combined["answer"]["selected"]
+    assert combined["answer"]["warnings"] == []
