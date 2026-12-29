@@ -162,7 +162,8 @@ def test_timeout_cancel_stops_further_target_calls(tmp_path,kind):
             while len(s['api'].requests)<7: await asyncio.sleep(.005)
             task.cancel()
             report=await task
-        else: report=await run(s,timeout=.2 if kind=='controller_timeout' else 10)
+        # Six quick requests must fit before the limit, also on a busy PC. The seventh never answers in time.
+        else: report=await run(s,timeout=3 if kind=='controller_timeout' else 10)
         count=len(s['api'].requests)
         await asyncio.sleep(.05)
         assert len(s['api'].requests)==count

@@ -377,7 +377,8 @@ def test_profile_run_capacity_and_failed_state_expiry(tmp_path):
         failed = await service.start_session("one", "lab-web", "admin", "access-control-http")
         assert failed.error_code == "SCOPE_SESSION_DENIED"
         assert not service._runs["one"].sessions
-        await asyncio.sleep(0.03)
+        # The Windows clock moves in steps of 15.6 ms, so a wait close to the 20 ms limit can look shorter.
+        await asyncio.sleep(0.1)
         assert (await service.start_session("two", "lab-web", "user-a")).ok
     asyncio.run(go())
 

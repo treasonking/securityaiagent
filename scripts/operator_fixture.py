@@ -104,7 +104,7 @@ class IndependentAPI:
                 if self.fault=='server_error': return JSONResponse({'error':self.passwords['bob_2048']},500)
                 if self.fault=='duplicate_keys': return Response('{"id":"a","id":"b"}',media_type='application/json')
                 if self.fault=='oversize': return JSONResponse({'memo':'x'*131072})
-                if self.fault=='slow': await asyncio.sleep(1)
+                if self.fault=='slow': await asyncio.sleep(30)
                 if not self.vulnerable: return JSONResponse({'error':{'code':'denied'}},404)
             result={'id':resource_id,'owner':owner,'private':True,'memo':self.proofs[owner]}
             if self.fault=='public': result['private']=False
