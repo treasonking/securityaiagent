@@ -1,0 +1,166 @@
+{
+  "generated_at": "2026-12-29T15:43:29+00:00",
+  "machine": {
+    "cpu": "Intel64 Family 6 Model 94 Stepping 3, GenuineIntel",
+    "logical_cpus": 8,
+    "system": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.16"
+  },
+  "method": "Separate server process, Windows process counters every 5 s. CPU is a share of all logical CPUs unless stated.",
+  "data": "Interface counters: this PC. Logs, devices and alerts: synthetic.",
+  "workload": {
+    "rows_per_second": 5,
+    "overview_every_seconds": 5,
+    "overview_requests": 721,
+    "rotations": 6,
+    "history_rows": 1560,
+    "damaged_rows": 109,
+    "sessions_renewed": 1
+  },
+  "targets": {
+    "idle_cpu_percent_max": 5,
+    "memory_mb_max": 500,
+    "refresh_seconds": 5
+  },
+  "idle_without_logs_or_ui": {
+    "all": {
+      "minutes": 2.0,
+      "cpu_percent_of_pc": 0.033,
+      "cpu_percent_of_one_core": 0.26,
+      "cpu_peak_interval_percent_of_pc": 0.08,
+      "rss_start_mb": 59.3,
+      "rss_end_mb": 59.5,
+      "rss_peak_mb": 59.5,
+      "handles_start": 202,
+      "handles_end": 205,
+      "database_mb": 0.25
+    }
+  },
+  "collecting_with_ui": {
+    "5m": {
+      "minutes": 5.0,
+      "cpu_percent_of_pc": 0.387,
+      "cpu_percent_of_one_core": 3.09,
+      "cpu_peak_interval_percent_of_pc": 0.62,
+      "rss_start_mb": 61.6,
+      "rss_end_mb": 61.8,
+      "rss_peak_mb": 61.8,
+      "handles_start": 216,
+      "handles_end": 209,
+      "database_mb": 1.4,
+      "overview_ms": {
+        "median": 25.2,
+        "p95": 49.8,
+        "max": 94.1
+      },
+      "collection": {
+        "pass_ms": {
+          "median": 190.5,
+          "max": 354.1
+        },
+        "seconds_between_passes": {
+          "median": 5.0,
+          "max": 5.02
+        },
+        "thread_running": true,
+        "failed_passes_seen": 0
+      }
+    },
+    "30m": {
+      "minutes": 30.0,
+      "cpu_percent_of_pc": 0.487,
+      "cpu_percent_of_one_core": 3.89,
+      "cpu_peak_interval_percent_of_pc": 1.29,
+      "rss_start_mb": 61.6,
+      "rss_end_mb": 53.3,
+      "rss_peak_mb": 63.7,
+      "handles_start": 216,
+      "handles_end": 211,
+      "database_mb": 4.04,
+      "overview_ms": {
+        "median": 28.1,
+        "p95": 50.8,
+        "max": 320.5
+      },
+      "collection": {
+        "pass_ms": {
+          "median": 231.2,
+          "max": 3044.7
+        },
+        "seconds_between_passes": {
+          "median": 5.0,
+          "max": 10.01
+        },
+        "thread_running": true,
+        "failed_passes_seen": 0
+      }
+    },
+    "60m": {
+      "minutes": 60.0,
+      "cpu_percent_of_pc": 0.646,
+      "cpu_percent_of_one_core": 5.16,
+      "cpu_peak_interval_percent_of_pc": 1.29,
+      "rss_start_mb": 61.6,
+      "rss_end_mb": 54.5,
+      "rss_peak_mb": 63.7,
+      "handles_start": 216,
+      "handles_end": 211,
+      "database_mb": 7.23,
+      "overview_ms": {
+        "median": 29.8,
+        "p95": 47.5,
+        "max": 793.4
+      },
+      "collection": {
+        "pass_ms": {
+          "median": 323.9,
+          "max": 3044.7
+        },
+        "seconds_between_passes": {
+          "median": 5.0,
+          "max": 10.01
+        },
+        "thread_running": true,
+        "failed_passes_seen": 0
+      }
+    }
+  },
+  "database_locked": {
+    "locked_seconds": 75,
+    "failed_passes_seen": 14,
+    "unsaved_minutes_peak": 2,
+    "overview_ms_max": 47.4,
+    "thread_running": true,
+    "minutes_expected": 3,
+    "measured_seconds_per_minute": [
+      60.0,
+      60.5,
+      56.5
+    ],
+    "failures_after": 0,
+    "unsaved_minutes_after": 0
+  },
+  "rows_after_run": {
+    "expected": 19972,
+    "stored": 19870,
+    "excluded": 102,
+    "duplicates": 0,
+    "missing": 0
+  },
+  "rows_after_abrupt_restart": {
+    "expected": 20972,
+    "stored": 20863,
+    "excluded": 109,
+    "duplicates": 0,
+    "missing": 0
+  },
+  "new_device_alerts": 1,
+  "final_events": 20890,
+  "collector_failures": 0,
+  "met": {
+    "idle_cpu": true,
+    "memory": true,
+    "nothing_lost_or_repeated": true,
+    "recovered_after_lock": true
+  }
+}
