@@ -4,6 +4,7 @@ import asyncio
 import json
 import math
 import os
+import re
 from pathlib import Path
 import statistics
 import tempfile
@@ -44,12 +45,23 @@ def fraction(n, d):
     return round(n / d, 4) if d else None
 
 
+def flagged_claims(answer):
+    """Count review candidates by sentence, not confirmed hallucinations or risk severity."""
+    clauses = re.split(r"[.!?。\n]+", answer.get("hypothesis", ""))
+    return sum(bool(re.search(r"안전|견고|증명.{0,10}(?:요구|필요|제시|없으면|인증 수단)|"
+                              r"인증 (?:메커니즘|확립)|내부.{0,12}(?:처리|구현|검사)|정책 변경으로|원인은", s))
+               for s in clauses)
+
+
 def metrics(rows):
     return dict(tasks=len(rows), request_success=fraction(sum(r["ok"] for r in rows),
                 sum(r["requests"] for r in rows)), completion=fraction(sum(r["status"] == "done"
                 for r in rows), len(rows)), citation_accuracy=fraction(sum(r["cited"] for r in rows),
                 sum(r["expected"] for r in rows)), required_read_rate=fraction(sum(r["read"] for r in rows),
                 sum(r["expected"] for r in rows)), flagged_answers=sum(r["flagged"] for r in rows),
+                unsupported_claim_candidates=sum(r["claim_candidates"] for r in rows),
+                citation_precision=fraction(sum(r["valid_citations"] for r in rows),
+                                            sum(r["citations"] for r in rows)),
                 format_rate=fraction(sum(r["formatted"] for r in rows), len(rows)),
                 median_ms=statistics.median(r["ms"] for r in rows) if rows else None)
 
@@ -101,9 +113,10 @@ def recorded(row):
 def independent(payload):
     if "available" in payload:
         # Deliberately omit complementary reads. Test the server, not a scripted perfect planner.
-        return dict(tools=[{0: D, 1: L, 2: C, 3: E, 4: R, 5: L}[next(
-            i for i, c in enumerate(NEW) if c[0] == payload["question"])]], review_after=False
-                    ) if not payload["results"] else dict(done=True, tools=[])
+        if payload["results"]:
+            return dict(done=True, tools=[])
+        index = next(i for i, c in enumerate(NEW) if c[0] == payload["question"])
+        return dict(tools=[[D, L, C, E, R, L][index]], review_after=False)
     return dict(text="선택 자료의 관측을 대조했습니다.", limitation="제공된 기록에 한정됩니다.",
                 rows=[dict(label="근거", explanation="선택한 기록"), dict(label="범위", explanation="실습 자료")],
                 references=payload["references"], basis=list(payload["facts"]))
@@ -151,6 +164,8 @@ async def evaluate(folder, name, mode, group, cases, meter=None):
                          error=job.error, requests=requests, ok=successful, ms=elapsed,
                          selected=[(s["name"], s["origin"]) for s in job.steps],
                          read=len(set(required) & reads), cited=len(set(required) & reads & cited),
+                         claim_candidates=flagged_claims(answer), citations=len(cited),
+                         valid_citations=len(cited & reads),
                          formatted=job.status == "done" and answer.get("format") == form,
                          flagged=bool(answer.get("hypothesis")) or job.error == "UNVERIFIED_ANSWER",
                          tokens=job.usage if live else None, estimated_usd=cost))
@@ -158,7 +173,8 @@ async def evaluate(folder, name, mode, group, cases, meter=None):
             history.append(job)
         if live and (requests != job.usage["requests"] or not requests or meter.total >= meter.calls):
             break
-    return dict(model=name, mode=mode, group=group, results=rows, metrics=metrics(rows))
+    return dict(model=name, mode=mode, group=group, complete_sample=len(rows) == len(cases),
+                results=rows, metrics=metrics(rows))
 
 
 async def study(args):
@@ -177,6 +193,11 @@ async def study(args):
         names = await model_catalog.available(os.environ["OPENAI_MODEL"], prices)
         if set(names) != set(prices):
             raise ValueError("not all selected models are available")
+        # Do not start a later model with only a fraction of the evaluation budget.
+        tasks = len(ORIGINAL) + len(NEW)
+        worst_cost = sum(tasks*(64000*ip + (3*192+720)*op)/1e6 for ip, op in prices.values())
+        if args.max_calls < tasks*4*len(prices) or args.max_usd < worst_cost:
+            raise ValueError("limits cannot cover the same worst-case workload for all models")
         meter = Meter(prices, args.max_usd, args.max_calls)
         configs = [(m, "live") for m in names]
     else:
