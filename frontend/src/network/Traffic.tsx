@@ -20,7 +20,7 @@ export function Traffic() {
   const [applied, setApplied] = useState("");
   const [problem, setProblem] = useState("");
   const path = range !== "custom" ? "/traffic?range=" + range : applied || null;
-  const { data, stale, error, reload } = usePoll<Data>(path, range === "custom" ? 0 : 5);
+  const { data, stale, error, reload } = usePoll<Data>(path, range === "custom" ? 0 : range === "24h" ? 30 : 5);
   function apply() {
     const result = customRange(dates[0], dates[1]);
     setProblem(result.error ?? "");

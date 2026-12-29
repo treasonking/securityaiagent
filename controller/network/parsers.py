@@ -253,4 +253,8 @@ PARSERS = dict(securitylab=securitylab, winfw=winfw, auth=auth, zeek=zeek, suric
 
 def parse(kind, text, state, line):
     """An Event, None for a header or unrelated record type, or ValueError with a field-free reason."""
-    return PARSERS[kind](text, state, line)
+    try:
+        return PARSERS[kind](text, state, line)
+    except (AttributeError, KeyError, OverflowError, TypeError):
+        # A field of an unexpected type excludes its own line. It must never stop the file.
+        raise ValueError("필드 형식 오류") from None

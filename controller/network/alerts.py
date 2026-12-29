@@ -166,12 +166,16 @@ def spike_text(item, unit):
             f"{c['min_bytes']:,}{unit} 이상 · 적용 기준 {o['threshold_bytes']:,}{unit}")
 
 
-def evaluate(store, source, touched, now=None):
-    """Run the existing rules over the stored window around the newly added events of each subject."""
+def evaluate(store, source, now=None):
+    """Run the existing rules over the stored window around the newly added events of each waiting subject."""
     now = int(now or time.time())
     created = 0
     with store.read() as db:
         settings = store.settings(db)
+        waiting = db.execute("SELECT kind,subject,since FROM net_pending WHERE source_id=? ORDER BY since LIMIT 2000",
+                             (source["id"],)).fetchall()
+    if not waiting:
+        return created
     rules = config(settings)
     cooldown = settings["cooldown_minutes"] * 60
     with closing(sqlite3.connect("")) as scratch, store.write() as db:
@@ -187,7 +191,10 @@ def evaluate(store, source, touched, now=None):
                                    total=item["count"], asset=asset, source=source["id"], nature=source["nature"],
                                    cooldown=cooldown) is not None
 
-        for (kind, subject), since in sorted(touched.items(), key=lambda pair: pair[1])[:2000]:
+        # Alerts and the removal of their waiting entries commit together. The caller holds the polling lock.
+        db.executemany("DELETE FROM net_pending WHERE source_id=? AND kind=? AND subject=?",
+                       [(source["id"], row["kind"], row["subject"]) for row in waiting])
+        for kind, subject, since in map(tuple, waiting):
             def rows(columns, where, span):
                 return ((subject, *row) for row in db.execute(
                     f"SELECT stamp, CAST(id AS TEXT), {columns} FROM net_events WHERE source_id=? AND {where} "

@@ -33,6 +33,10 @@ CREATE INDEX IF NOT EXISTS net_event_time ON net_events(stamp);
 CREATE INDEX IF NOT EXISTS net_event_src ON net_events(src, stamp);
 CREATE INDEX IF NOT EXISTS net_event_actor ON net_events(actor, stamp) WHERE kind='auth';
 CREATE INDEX IF NOT EXISTS net_event_asset ON net_events(asset_id, stamp);
+CREATE TABLE IF NOT EXISTS net_pending (
+    source_id TEXT NOT NULL REFERENCES net_sources ON DELETE CASCADE, kind TEXT NOT NULL, subject TEXT NOT NULL,
+    since INTEGER NOT NULL, PRIMARY KEY (source_id, kind, subject)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS net_excluded (
     id INTEGER PRIMARY KEY, source_id TEXT NOT NULL REFERENCES net_sources ON DELETE CASCADE,
     file TEXT NOT NULL, line INTEGER, position INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL

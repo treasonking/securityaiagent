@@ -258,11 +258,10 @@ class Collector:
         return total
 
     def poll(self, source, now=None, *, budget=4 * CHUNK):
-        """Read appended lines. Positions, observations and alerts commit together."""
+        """Read appended lines. Positions, observations and the subjects still to be compared commit together."""
         now = int(now or time.time())
         folder, rows, lost, total = self.scan(source, now)
         result = Counter(files=sum(not r["gone"] for r in rows), skipped_files=max(0, total - MAX_FILES))
-        touched = {}
         with self.store.write() as db:
             for row in rows:
                 store_file(db, row)
@@ -271,7 +270,7 @@ class Collector:
                            "읽지 못한 원본 바이트 1 이상")
         for row in sorted(rows, key=lambda r: (r["rotated_at"] is None, r["mtime"], r["name"])):
             while not row["gone"] and row["size"] > row["offset"] and budget > 0:
-                used = self.chunk(source, folder, row, now, result, touched)
+                used = self.chunk(source, folder, row, now, result)
                 if not used:
                     break
                 budget -= used
@@ -281,9 +280,9 @@ class Collector:
             db.execute("""UPDATE net_sources SET last_poll_at=?, error=?,
                           last_data_at=CASE WHEN ? THEN ? ELSE last_data_at END WHERE id=?""",
                        (now, None if result["files"] else "선택한 이름의 파일이 없습니다", result["bytes"] > 0, now, source["id"]))
-        return result, touched
+        return result
 
-    def chunk(self, source, folder, row, now, result, touched):
+    def chunk(self, source, folder, row, now, result):
         try:
             with open_shared(folder / row["name"]) as stream:
                 stream.seek(row["offset"])
@@ -296,18 +295,18 @@ class Collector:
                     state["long"] = not state.get("skip")
                     cut, state["skip"] = len(data), True
                     data = b""
-                row = self.commit(source, row, data[:cut], cut, state, stream, now, result, touched)
+                row = self.commit(source, row, data[:cut], cut, state, stream, now, result)
         except OSError:
             result["unreadable"] += 1
             return 0
         return cut
 
-    def commit(self, source, row, data, used, state, stream, now, result, touched):
+    def commit(self, source, row, data, used, state, stream, now, result):
         counts, reasons = Counter(), Counter()
         label, nature, sid = source["name"], source["nature"], source["id"]
         state["mtime"] = int(row["mtime"] * SECOND)
         position, line = row["offset"], row["line"]
-        links = {}
+        links, touched = {}, {}
         with self.store.write() as db:
             directory = assets.Directory(db, label, nature, monitored=True)
             if state.pop("long", False):
@@ -352,6 +351,9 @@ class Collector:
             for (src, dst), (first, last, events, answered) in links.items():
                 assets.link(db, src, dst, label, nature, first, last, events, answered)
             alerts.news(db, source, directory.news, now)
+            # Kept until alerts.evaluate finishes, so stopping in between only delays a comparison.
+            db.executemany("INSERT INTO net_pending VALUES (?,?,?,?) ON CONFLICT DO UPDATE SET since=min(since,excluded.since)",
+                           [(sid, *subject, since) for subject, since in touched.items()])
             if directory.full:
                 alerts.gap(db, source, now, "자산 목록", f"자산 {assets.MAX_ASSETS}대 한도로 새 장비를 추가하지 못했습니다", "자산 수 한도")
             total = counts["accepted"] + counts["excluded"]

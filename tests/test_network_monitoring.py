@@ -153,6 +153,7 @@ def test_supported_formats():
     ("zeek", '{"ts":1,"conn_state":"SF","id.orig_h":"999.1.1.1"}'), ("suricata", "{}"), ("suricata", '{"event_type":"flow","timestamp":"2027-01-01T00:00:00Z"}'),
     ("auth", "a,b,c"), ("auth", '{"Id":4625,"TimeCreated":"2027-01-01T00:00:00Z"}'), ("securitylab", "{}"),
     ("zeek", '{"ts":1,"mac":"ff:ff:ff:ff:ff:ff","assigned_addr":"192.168.1.1"}'), ("zeek", '{"ts":1e30,"conn_state":"SF"}'),
+    ("zeek", '{"ts":1,"conn_state":["SF"]}'), ("zeek", '{"ts":1,"conn_state":{}}'),
 ])
 def test_damaged_lines_have_a_reason(kind, text):
     with pytest.raises(ValueError) as error:
@@ -298,7 +299,7 @@ def test_long_line_encoding_and_bounded_pass(net, logs):
     source = add(net, logs, "conn.log", "zeek")
     with net.store.read() as db:
         row = dict(db.execute("SELECT * FROM net_sources WHERE id=?", (source,)).fetchone())
-    result, _ = net.monitor.collector.poll(row, NOW, budget=1)
+    result = net.monitor.collector.poll(row, NOW, budget=1)
     assert result["backlog"] and result["pending"]
     net.monitor.tick(NOW)
     assert [r["reason"] for r in rows(net, "SELECT reason FROM net_excluded ORDER BY id")] == ["행 길이 한도 초과", "UTF-8 인코딩 오류"]
@@ -319,6 +320,31 @@ def test_failed_transaction_keeps_position(net, logs, monkeypatch):
     assert not rows(net, "SELECT id FROM net_events") and rows(net, "SELECT offset FROM net_files") == [dict(offset=0)]
     net.monitor.tick(NOW + 5)
     assert len(rows(net, "SELECT id FROM net_events")) == 1
+
+
+def test_stop_before_the_threshold_check_does_not_lose_the_alert(net, logs, monkeypatch):
+    other = logs / "other"
+    other.mkdir()
+    write(logs / "lab.jsonl", "".join(json.dumps(dict(id=f"F{i}", time=datetime.fromtimestamp(NOW + i, UTC).isoformat(), type="firewall",
+          device="node", src_ip="192.168.50.9", dst_port=2000 + i, action="deny", bytes_sent=0)) + "\n" for i in range(12)))
+    add(net, logs, "lab.jsonl", "securitylab")
+    write(other / "conn.log", flow("192.168.50.20", 1))
+    add(net, other, "conn.log", "zeek", name="다른 출처")
+
+    def killed(*args, **kwargs):
+        raise RuntimeError("stopped")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(alerts, "evaluate", killed)
+        with pytest.raises(RuntimeError):
+            net.monitor.tick(NOW + 60)
+    # Rows of both sources are stored, and the first source's failure did not hold back the second.
+    assert len(rows(net, "SELECT id FROM net_events")) == 13 and "deny_increase" not in kinds(net)
+    again = Network(Repository(net.store.repo.path), read=lambda: [interface()])
+    again.monitor.tick(NOW + 65)
+    assert kinds(net).count("deny_increase") == 1 and rows(net, "SELECT id FROM net_events")[12:] and not rows(net, "SELECT * FROM net_pending")
+    again.monitor.tick(NOW + 70)
+    assert rows(net, "SELECT count FROM net_alerts WHERE type='deny_increase'") == [dict(count=1)]
 
 
 @pytest.mark.parametrize("value", ["\\\\server\\share", "//server/share", "relative", "C:\\missing-folder-x", "\\\\?\\C:\\Windows", ""])
@@ -396,6 +422,16 @@ def test_merge_keeps_notes_and_evidence(net, logs):
         bare, _ = assets.Directory(db, "x", "synthetic", monitored=False).observe(NOW, "192.168.50.80")
         assets.merge(db, rows(net, "SELECT id FROM net_assets WHERE name='sensor'")[0]["id"], bare)
         assert assets.detail(db, bare)["name"] == "sensor"
+
+
+def test_shared_address_filter_on_a_large_inventory(net):
+    load(net, "ip,mac\n" + "".join(f"10.0.{i // 250}.{i % 250 + 1},02:00:00:00:{i >> 8:02x}:{i & 255:02x}\n" for i in range(2999)), label="large")
+    load(net, "ip\n10.0.0.1\n", label="addresses")
+    with net.store.read() as db:
+        begun = time.perf_counter()
+        found = assets.listing(db, state="duplicates")
+        assert time.perf_counter() - begun < 5
+    assert found["total"] == 2 and found["counts"]["total"] == 3000
 
 
 def test_new_device_identity_change_and_trust(net, logs):

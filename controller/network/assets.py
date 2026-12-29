@@ -360,9 +360,9 @@ def listing(db, search="", state="all", page=1, size=50):
                          AND instr(lower(i.value),?)))""")
         args += [search.lower()] * 2
     where += {"managed": ["a.managed=1"], "unmanaged": ["a.managed=0"], "trusted": ["a.trusted=1"],
-              "duplicates": ["""EXISTS (SELECT 1 FROM net_identities i JOIN net_identities j ON j.kind='ip'
-                  AND i.kind='ip' AND j.value=i.value AND j.asset_id<>i.asset_id AND j.current=1 WHERE i.asset_id=a.id
-                  AND i.current=1)"""]}.get(state, [])
+              # Group addresses once. Comparing every pair takes minutes on a full inventory.
+              "duplicates": ["""a.id IN (SELECT asset_id FROM net_identities WHERE kind='ip' AND current=1 AND value IN
+                  (SELECT value FROM net_identities WHERE kind='ip' AND current=1 GROUP BY value HAVING count(*)>1))"""]}.get(state, [])
     clause = " WHERE " + " AND ".join(where) if where else ""
     total = db.execute("SELECT count(*) FROM net_assets a" + clause, args).fetchone()[0]
     rows = db.execute("SELECT a.* FROM net_assets a" + clause +

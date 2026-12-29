@@ -159,10 +159,14 @@ class Monitor:
         backlog = False
         with self.store.read() as db:
             sources = [dict(row) for row in db.execute("SELECT * FROM net_sources WHERE state='running' ORDER BY created_at")]
+        failure = None
         for source in sources:
             if self.stopping.is_set():
                 break
-            backlog |= self.poll(source["id"], now)
+            try:
+                backlog |= self.poll(source["id"], now)
+            except Exception as exc:
+                failure = failure or exc
         if stamp - self.checked >= 30:
             self.checked = stamp
             alerts.check_state(self.store, now, since=int(self.started))
@@ -171,6 +175,8 @@ class Monitor:
             self.store.prune(now)
         self.usage.append((stamp, time.process_time(), osinfo.memory()))
         self.loop_ms = round((time.perf_counter() - begun) * 1000, 1)
+        if failure:
+            raise failure
         return backlog
 
     def poll(self, source_id, now=None):
@@ -180,9 +186,10 @@ class Monitor:
                 row = db.execute("SELECT * FROM net_sources WHERE id=? AND state='running'", (source_id,)).fetchone()
             if not row:
                 return False
-            source = dict(row)
+            source, backlog = dict(row), False
             try:
-                result, touched = self.collector.poll(source, now)
+                result = self.collector.poll(source, now)
+                backlog = bool(result["backlog"] and result["pending"])
                 self.pending[source_id] = dict(bytes=result["pending"], files=result["files"], skipped=result["skipped_files"],
                                                unreadable=result["unreadable"])
             except (OSError, ValueError) as exc:
@@ -190,10 +197,8 @@ class Monitor:
                 with self.store.write() as db:
                     db.execute("UPDATE net_sources SET error=?, last_poll_at=? WHERE id=?",
                                (reason, int(now or time.time()), source_id))
-                return False
-            if touched:
-                alerts.evaluate(self.store, source, touched, now)
-            return bool(result["backlog"] and result["pending"])
+            alerts.evaluate(self.store, source, now)
+            return backlog
 
     def health(self):
         usage = list(self.usage)
