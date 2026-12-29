@@ -207,6 +207,11 @@ export default function Workspace(props:Props){
   const data=useData<View>("review",refresh,scope);
   const state=board?.data;
   const view=data?.data;
+  if(area==="chat"&&props.monitor?.period){
+    const period=props.monitor.period;
+    return <AgentPanel key={JSON.stringify(period)} selection={{workspace:true,period,runs:[],analysis:null,number:1,start:null,end:null}}
+      jump={()=>{}} monitor={props.monitor}/>;
+  }
   if(area==="settings")return <Settings/>;
   if(!state)return <p role="status">{board?.error||"저장 증거 재판정 중…"}</p>;
   if(area==="overview")return <Home data={state} open={open} openAnalysis={c=>{choose(c);navigate("incident");}}/>;

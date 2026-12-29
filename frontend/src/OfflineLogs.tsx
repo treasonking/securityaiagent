@@ -8,6 +8,8 @@ import "./offline-logs.css";
 import Workspace from "./AssessmentHub";
 import ControlCenter from "./ControlCenter";
 import { restoreRuns } from "./workspace.js";
+import { Dashboard, type AskPeriod } from "./network/IncidentDesk";
+import type { Period } from "./network/period.js";
 import Network, { useNetworkTab } from "./network/Network";
 import { restoreTab } from "./network/net.js";
 
@@ -204,7 +206,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
   const evaluation = ["overview","reports","export","settings"].includes(area) || (area === "chat" && source === "integrated");
   const monitored = !!config.network;
   const network = useNetworkTab(restoreTab(sessionStorage.getItem("net-tab")));
-  const [picked, pick] = useState<{ alert: string | null; question: string }>({ alert: null, question: "" });
+  const [picked, pick] = useState<{ alert: string | null; question: string; period?:Period }>({ alert: null, question: "" });
   function navigate(next: Area) {
     if (next === "chat") setSource(area==="incident"||area==="logs"&&(!monitored||network.tab==="log")?"findings":"integrated");
     pick(prev => ({ ...prev, question: "" }));
@@ -222,7 +224,12 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
     setSource("integrated");
     pick({ alert, question });
   }
-  const monitor = monitored ? { ...picked, clear: () => pick({ alert: null, question: "" }),
+  const askPeriod:AskPeriod=(period,question)=>{
+    navigate("chat");
+    setSource("integrated");
+    pick({alert:null,period,question});
+  };
+  const monitor = monitored ? { ...picked, askPeriod, clear: () => pick({ alert: null, question: "" }),
     go: (...place: Parameters<typeof network.go>) => { navigate("logs"); network.go(...place); } } : undefined;
   const max = config.max_bytes / 1048576;
 
@@ -335,7 +342,8 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
           {area==="reports" && <p>저장된 증거를 다시 판정합니다. 새 검사를 실행하지 않습니다.</p>}
           {area === "logs" && (!monitored || network.tab === "log") && <>
           <p>방화벽 흐름과 인증 기록을 분석합니다. 서버의 임시 사본은 삭제하고 분석 결과와 근거 ID를 이력에 저장합니다.</p></>}</header>
-        {monitored && area === "logs" ? <Network tab={network.tab} focus={network.focus} go={network.go} ask={ask}
+        {monitor && area==="overview" && <Dashboard go={monitor.go} ask={askPeriod}/>}
+        {monitored && area === "logs" ? <Network askPeriod={askPeriod} tab={network.tab} focus={network.focus} go={network.go} ask={ask}
           log={<>{intake}{content}</>}/> : <>{area === "logs" && intake}{content}</>}
         </ModelBar>
       </div>

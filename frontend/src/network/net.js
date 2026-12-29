@@ -86,7 +86,7 @@ export function layout(nodes, width) {
   }
   return { boxes, place, height: y + row };
 }
-export const tabs = { overview: "Overview", assets: "Assets", traffic: "Traffic", alerts: "Alerts", log: "Log Analysis", settings: "Monitoring Settings" };
+export const tabs = { overview: "Overview", assets: "Assets", traffic: "Traffic", alerts: "Alerts", cases: "Incidents · 사건", log: "Log Analysis", settings: "Monitoring Settings" };
 export function restoreTab(value) {
   return typeof value === "string" && Object.hasOwn(tabs, value) ? value : "overview";
 }

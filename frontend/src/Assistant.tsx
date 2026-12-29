@@ -19,6 +19,7 @@ export function ModelBar({ area, navigate, children }: {
   area: Area; navigate: (next: Area) => void; children: ReactNode;
 }) {
   const [mode, setMode] = useState<Mode>();
+  const [uncertain, setUncertain]=useState(false);
   const [selecting, setSelecting] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(0);
@@ -29,10 +30,11 @@ export function ModelBar({ area, navigate, children }: {
       const next = await investigationRequest<Mode>(check?"/assistant/models/check":"/assistant/mode", check?{}:method ? { method, model } : undefined);
       if (request !== pending.current) return;
       setMode(next);
+      setUncertain(false);
       setError("");
     } catch {
       if (request !== pending.current) return;
-      if(!check)setMode(undefined);
+      if(!check)setUncertain(true);
       setError(check?"계정의 모델 목록을 확인하지 못했습니다. 기존 선택을 유지합니다.":"대화 설정을 확인하지 못했습니다. 전송이 중지됐습니다.");
     } finally { if (request === pending.current) setSelecting(false); }
   }
@@ -43,7 +45,7 @@ export function ModelBar({ area, navigate, children }: {
     return () => window.removeEventListener("focus", sync);
   }, []);
   const external = mode?.method === "openai";
-  return <Assistant.Provider value={{mode, selecting, area, navigate, selectModel:name=>void load("openai",name), discover:()=>void load(undefined,undefined,true), reload: () => void load()}}>
+  return <Assistant.Provider value={{mode:uncertain?undefined:mode, selecting, area, navigate, selectModel:name=>void load("openai",name), discover:()=>void load(undefined,undefined,true), reload: () => void load()}}>
     <div className={"ai-bar" + (external ? " external" : "")}>
       <div className="ai-choice" role="group" aria-label="조사 대화 모델">
         <button disabled={!mode || selecting} aria-pressed={mode?.method === "records"}

@@ -17,6 +17,14 @@ function Detail({ alert, go, ask, changed }: { alert: Alert; go: Go; ask: (id: s
     catch (cause) { setProblem(cause instanceof Error ? cause.message : "저장하지 못했습니다."); }
     finally { setBusy(false); }
   }
+  async function register(){
+    setBusy(true); setProblem("");
+    try{
+      const item=await net<{id:string}>("/cases",{alert_id:alert.id});
+      go("cases",item.id);
+    }catch(e){setProblem(e instanceof Error?e.message:"사건을 등록하지 못했습니다.");}
+    finally{setBusy(false);}
+  }
   const url = "/alerts/" + alert.id;
   return <article className="ws-card net-detail" aria-label="경보 상세">
     <div className="ws-line"><h2>{alert.title}</h2><span><Tag nature={alert.nature}/> <span className={"net-tag state-" + alert.status}>{states[alert.status]}</span></span></div>
@@ -38,6 +46,7 @@ function Detail({ alert, go, ask, changed }: { alert: Alert; go: Go; ask: (id: s
         : <button disabled={busy} onClick={() => void act(url, { status: "open" }, "검토 전으로 되돌렸습니다.")}>검토 전으로</button>}
       {alert.type === "new_asset" && alert.asset_id && !alert.trusted &&
         <button disabled={busy} onClick={() => void act("/assets/" + alert.asset_id, { trusted: true }, "신뢰 장비로 등록했습니다.")}>신뢰 장비로 등록</button>}
+      <button disabled={busy} onClick={()=>void register()}>사건으로 등록·열기</button>
       <button onClick={() => ask(alert.id, "이 경보가 발생한 이유를 쉽게 설명해줘.")}>AI에게 이유 묻기</button>
     </div>
     {problem && <p className="log-alert" role="alert">{problem}</p>}{saved && <p role="status">{saved}</p>}
@@ -52,13 +61,14 @@ export function Alerts({ focus, go, ask }: { focus?: string; go: Go; ask: (id: s
   const { data, stale, error, reload } = usePoll<Listing>(`/alerts?status=${status}&page=${page}${type ? "&type=" + type : ""}`);
   // Keep a reviewed alert readable after it leaves the current filter.
   const [kept, keep] = useState<Alert>();
-  const found = data?.items.find(a => a.id === selected);
+  const pinned=usePoll<Alert>(focus && selected===focus ? "/alerts/"+focus : null,0);
+  const found = data?.items.find(a => a.id === selected) ?? (selected===focus ? pinned.data : undefined);
   useEffect(() => { if (found) keep(found); }, [found]);
   const current = found ?? (selected && kept?.id === selected ? kept : undefined);
   // Pin the first alert, so a newer one never replaces what is being read.
-  useEffect(() => { if (data?.items[0] && !current && !stale) select(data.items[0].id); }, [data, current, stale]);
+  useEffect(() => { if (data?.items[0] && !(focus && selected===focus) && !current && !stale) select(data.items[0].id); }, [data, current, stale]);
   return <>
-    <Notice error={error} reload={reload}/>
+    <Notice error={error||pinned.error} reload={()=>{reload();pinned.reload();}}/>
     <div className="net-filter"><label>상태<select value={status} onChange={e => { setStatus(e.target.value as typeof status); setPage(1); }}>
       <option value="open">검토 전</option><option value="all">전체</option><option value="reviewed">검토 완료</option><option value="dismissed">해당 없음</option></select></label>
       <label>유형<select value={type} onChange={e => { setType(e.target.value); setPage(1); }}><option value="">전체</option>
@@ -73,7 +83,7 @@ export function Alerts({ focus, go, ask }: { focus?: string; go: Go; ask: (id: s
           {!data.items.length && <p>조건에 맞는 경보가 더 없습니다.</p>}</div>
           {data.total > data.size && <nav className="log-pages" aria-label="경보 페이지"><button disabled={page === 1} onClick={() => setPage(page - 1)}>이전</button><span>{page}쪽</span>
             <button disabled={page * data.size >= data.total} onClick={() => setPage(page + 1)}>다음</button></nav>}</div>
-        {current && <Detail key={current.id} alert={current} go={go} ask={ask} changed={() => { reload(); }}/>}
+        {current && <Detail key={current.id} alert={current} go={go} ask={ask} changed={() => { reload(); pinned.reload(); }}/>}
       </div>}
   </>;
 }

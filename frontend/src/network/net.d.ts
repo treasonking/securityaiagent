@@ -1,4 +1,4 @@
-export type Tab = "overview" | "assets" | "traffic" | "alerts" | "log" | "settings";
+export type Tab = "overview" | "assets" | "traffic" | "alerts" | "cases" | "log" | "settings";
 export const tabs: Record<Tab, string>;
 export function restoreTab(value: string | null): Tab;
 export function bytes(value: number | null | undefined): string;

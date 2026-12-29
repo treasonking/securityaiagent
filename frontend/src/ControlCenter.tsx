@@ -13,7 +13,7 @@ export type Step = {name:string;source?:string;scope?:string; origin?:"model"|"r
   refs?:{area:string;label:string;id:string|null}[]};
 export type Saved = {
   id:string; created_at?:string; method:string; status:string; steps:Step[];
-  answer:null|{format:string; text:string; rows:string[][]; limitation:string; hypothesis?:string;missing?:string[];warnings?:string[]; selected:string[]};
+  answer:null|{period?:string;coverage?:string;possible?:string;recommendation?:string;format:string; text:string; rows:string[][]; limitation:string; hypothesis?:string;missing?:string[];warnings?:string[]; selected:string[]};
 };
 export type Controls = {review:Review|null; regression:Check[]; saved:Saved[]};
 export const api = <T,>(path:string, body?:unknown) => investigationRequest<T>("/assistant/"+path,body);
@@ -32,13 +32,17 @@ export function Answer({job}:{job:Saved}){
   if(!a)return null;
   const external=job.method==="openai"&&job.status==="done";
   return <>
+    {a.period&&<><small>{a.period}</small>{!external&&<h3>관측한 사실</h3>}</>}
     {external&&<><h3>모델 해석</h3>
       {a.warnings?.map(note=><p role="note" className="agent-warning" key={note}>{note}</p>)}</>}
     {a.format==="table"?<table><tbody>{a.rows.map(([name,text],n)=>
       <tr key={n}><th>{name}</th><td>{text}</td></tr>)}</tbody></table>:<p className="agent-answer">{a.text}</p>}
     {a.hypothesis&&<details><summary>미확인 추정 열기 · 관측 근거로 사용하지 않음</summary><p>{a.hypothesis}</p></details>}
     {!!a.missing?.length&&<p>불충분한 자료 · {a.missing.join(" / ")}</p>}
+    {a.possible&&<p><b>가능한 원인</b> · {a.possible}</p>}
     <small>확인 한계 · {a.limitation}</small>
+    {external&&a.coverage&&<p>자료 범위 · {a.coverage}</p>}
+    {a.recommendation&&<p><b>권장 확인사항</b> · {a.recommendation}</p>}
     {external&&<section aria-label="인용한 관측">
       <h3>저장 자료에서 확인한 근거</h3>
       {job.steps.filter(s=>a.selected.includes(s.name)).map(s=><p key={s.name}>{s.summary}</p>)}

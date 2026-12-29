@@ -72,9 +72,11 @@ function Home({ go }: { go: Go }) {
   </>;
 }
 
-type Props = { tab: Tab; focus?: string; go: Go; ask: (alert: string | null, question?: string) => void; log: ReactNode };
+import { IncidentDesk, type AskPeriod } from "./IncidentDesk";
 
-export default function Network({ tab, focus, go, ask, log }: Props) {
+type Props = { askPeriod: AskPeriod; tab: Tab; focus?: string; go: Go; ask: (alert: string | null, question?: string) => void; log: ReactNode };
+
+export default function Network({ tab, focus, go, ask, askPeriod, log }: Props) {
   return <>
     <nav className="net-tabs" aria-label="네트워크 분석 하위 메뉴">{(Object.keys(tabs) as Tab[]).map(key =>
       <button key={key} aria-current={tab === key ? "page" : undefined} onClick={() => go(key)}>{tabs[key]}</button>)}</nav>
@@ -83,6 +85,7 @@ export default function Network({ tab, focus, go, ask, log }: Props) {
       {tab === "assets" && <Assets key={focus} focus={focus} go={go}/>}
       {tab === "traffic" && <Traffic/>}
       {tab === "alerts" && <Alerts key={focus} focus={focus} go={go} ask={ask}/>}
+      {tab === "cases" && <IncidentDesk key={focus} focus={focus} go={go} ask={askPeriod}/>}
       {tab === "settings" && <MonitorSettings/>}
     </div>}
   </>;

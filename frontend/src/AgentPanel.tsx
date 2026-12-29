@@ -13,6 +13,7 @@ const phase:Record<string,string>={planning:"자료 선택 중",reading:"근거 
   failed:"실패",cancelled:"중지됨",held:"판정 보류",done:"완료"};
 const issue:Record<string,string>={
   PLAN_LIMIT_OR_REPEAT:"중복 조회 또는 단계 한도를 확인해 중지했습니다.",
+  OPENAI_TIMEOUT:"모델 응답 시간이 초과됐습니다.", OPENAI_FAILURE:"모델 서비스에 연결할 수 없습니다.",
   OPENAI_AUTH:"OpenAI 인증을 확인하세요.", OPENAI_LIMIT:"OpenAI 사용 한도에 도달했습니다.",
   DIALOGUE_CHANGED:"조회 중 근거가 변경되었습니다. 새로고침해 주세요.",
   UNVERIFIED_ANSWER:"형식·인용·수치를 확인할 수 없어 답변을 폐기했습니다.",
@@ -27,7 +28,8 @@ const networkTools:Record<string,Tab>={get_local_network_summary:"overview",list
   get_traffic_summary:"traffic",list_monitoring_alerts:"alerts",get_monitor_health:"settings",compare_observation_periods:"traffic"};
 const jobsPath="agent/jobs/";
 // `alert` is chosen by the operator on the monitoring screen, never by the model.
-export type Monitor={alert:string|null;question:string;clear:()=>void;go:(tab:Tab,id?:string)=>void};
+import { periods } from "./network/period.js";
+export type Monitor={period?:Selection["period"];askPeriod:import("./network/IncidentDesk").AskPeriod;alert:string|null;question:string;clear:()=>void;go:(tab:Tab,id?:string)=>void};
 
 export default function AgentPanel({selection,jump,monitor}:{selection:Selection;jump:()=>void;monitor?:Monitor}){
   const {mode,selecting,navigate}=useAssistant();
@@ -70,7 +72,7 @@ export default function AgentPanel({selection,jump,monitor}:{selection:Selection
   },[latest]);
 
   async function act(action:"start"|"cancel"|"save"|"reset"){
-    if(busy||!controls||!mode)return;
+    if(busy||!controls||!mode||selecting||action==="start"&&problem)return;
     setBusy(true);setProblem("");
     try{
       if(action==="reset"){
@@ -87,7 +89,11 @@ export default function AgentPanel({selection,jump,monitor}:{selection:Selection
   }
 
   function follow(name:string){
-    if(monitor&&networkTools[name])monitor.go(networkTools[name]);
+    if(monitor&&name==="period_observation"){
+      const id=monitor.period?.case_id;
+      if(id)monitor.go("cases",id);
+      else navigate("overview");
+    }else if(monitor&&networkTools[name])monitor.go(networkTools[name]);
     else if(name==="get_security_review_summary")navigate("code");
     else if(name==="get_regression_results")navigate("regression");
     else if(name==="generate_report_draft")navigate("export");
@@ -102,14 +108,20 @@ export default function AgentPanel({selection,jump,monitor}:{selection:Selection
     <div className="agent-scope"><button onClick={()=>navigate("code")}>
       {controls?.review?"검토 파일 "+controls.review.files+"개":"코드 검토 열기"} ↗</button>
       <button onClick={()=>navigate("regression")}>SecurityAI 회귀 {controls?.regression.length??"…"}그룹 ↗</button>
+      {monitor?.period&&<span className="net-tag">
+        {monitor.period.nature==="synthetic"?"합성 자료":"실제 자료"} · {monitor.period.period==="case"?"사건 "+monitor.period.case_id:periods[monitor.period.period]}
+        {monitor.period.period==="custom"&&" "+[monitor.period.start!,monitor.period.end!].map(v=>new Date(v*1000).toLocaleString()).join(" ~ ")}
+        <button onClick={()=>follow("period_observation")}>근거 열기</button><button onClick={monitor.clear}>범위 해제</button></span>}
       {monitor?.alert&&<span className="net-tag">선택한 모니터링 경보 <button onClick={()=>monitor.go("alerts",monitor.alert!)}>열기</button><button onClick={monitor.clear}>선택 해제</button></span>}
       <small>{mode?.method==="openai"?"질문당 최대 4회 외부 호출 · 원문 입력 주의":"오프라인 · 등록 자료에서 읽기 전용 조회"}</small>
     </div>
     <div className="agent-feed" ref={feed}>
-      {!jobs.length&&<div className="agent-empty">{monitor&&<><p>네트워크 모니터링</p>
+      {!jobs.length&&<div className="agent-empty">{monitor?.period?<><p>선택한 자료에서 질문하기</p>
+        {["관측한 사실과 한계를 쉽게 알려줘.","시간순으로 정리해줘.","표로 정리해줘.","우선순위를 알려줘."].map(q=>
+          <button key={q} onClick={()=>setQuestion(q)}>{q}</button>)}</>:<>{monitor&&<><p>네트워크 모니터링</p>
         {networkSuggestions.map(q=><button key={q} onClick={()=>setQuestion(q)}>{q}</button>)}</>}
         <p>{monitor?"보안 평가와 코드":"어떤 자료를 함께 확인할까요?"}</p>
-        {suggestions.map(q=><button key={q} onClick={()=>setQuestion(q)}>{q}</button>)}</div>}
+        {suggestions.map(q=><button key={q} onClick={()=>setQuestion(q)}>{q}</button>)}</>}</div>}
       {jobs.map((job,i)=><article key={job.id}>
         <p><b>{job.question}</b></p>
         <small>{job.method==="records"?"오프라인":"OpenAI"} · {phase[job.status]} · 조회 {job.steps.length}개
@@ -119,7 +131,8 @@ export default function AgentPanel({selection,jump,monitor}:{selection:Selection
         {job.required.length>0&&<small>필수 자료 · {job.required.join(" / ")}</small>}
         {job.plans.map((names,n)=><div className="agent-plan" key={n}>
           <b>{n?"추가 조회":"조회 계획"}</b> {names.join(" → ")}</div>)}
-        {job.error&&<p role="alert">{issue[job.error]||"분석을 완료하지 못했습니다."} ({job.error})</p>}
+        {job.error&&<p role="alert">{issue[job.error]||"분석을 완료하지 못했습니다."} ({job.error}) 모드와 설정을 확인한 뒤 다시 전송하세요.
+          <button type="button" onClick={()=>setQuestion(job.question)}>질문 다시 입력</button></p>}
         <Answer job={job}/>
         {job.steps.length>0&&<details open={pending&&i===jobs.length-1}>
           <summary>도구 호출 기록과 근거 · {job.steps.length}개</summary>
