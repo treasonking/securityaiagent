@@ -1,6 +1,6 @@
 """Exercise the actual installer against a disposable Windows shortcut and synthetic history."""
 import argparse
-import hashlib
+from contextlib import closing
 from pathlib import Path
 import secrets
 import sqlite3
@@ -51,7 +51,7 @@ def verify(home, commit, wheels):
     assert (active / "release.sha").read_text() == commit
     assert digest == updater.identity(database) and prior == updater.identity(profile)
     snapshot = next((home / "backups").rglob("history.sqlite3"))
-    with sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True) as db:
+    with closing(sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)) as db:
         assert db.execute("SELECT analysis_id FROM log_analyses").fetchone()[0] == sample["analysis_id"]
         assert db.execute("SELECT id FROM agent_results").fetchone()[0] == "prior"
     installed = updater.identity(link)
