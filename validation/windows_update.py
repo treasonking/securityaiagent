@@ -41,7 +41,16 @@ with TestClient(offline_app(home, token), base_url=ORIGIN, client=(HOST, 5123), 
     assert (source["events"], source["duplicates"], source["excluded"], source["state"]) == (wanted, 0, 0, "running"), source
     rows = {r["name"]: r for r in c.get(net + "/assets").json()["items"]}
     assert rows["desk"]["note"] == "kept" and len(rows) == 1 + wanted
-    assert c.get(net + "/alerts?type=new_asset").json()["total"] == wanted
+    observed=c.get(net + "/alerts?type=new_asset").json()
+    assert observed["total"] == wanted
+    if step == "first":
+        case=c.post(net+"/cases",json={"alert_id":observed["items"][0]["id"]}).raise_for_status().json()
+        c.post(net+"/cases/"+case["id"]+"/edit",json=dict(title="trial",description="",note="kept note",status="check",severity="low",revision=1)).raise_for_status()
+    else:
+        records=c.get(net+"/cases").raise_for_status().json()
+        assert len(records)==1 and records[0]["status"]=="check"
+        case=c.get(net+"/cases/"+records[0]["id"]).raise_for_status().json()
+        assert case["note"]=="kept note" and len(case["history"])==2
 """
 
 
@@ -138,7 +147,7 @@ def verify(home, commit, wheels):
     updater.verify_link(shell, link, active)
     use(active, "again")
     assert content(database) == saved and prior == updater.identity(profile)
-    print("PASS monitoring schema 5 to 6, existing rows and notes, asset note, log position, older version on the upgraded history")
+    print("PASS monitoring schema 5 to 6 to 7, preserved incident and changes, existing rows and notes, asset note, log position, older version on the upgraded history")
     print("PASS isolated install, preview, lock, restore and health, failed swap recovery, rollback, history and profile")
 
 

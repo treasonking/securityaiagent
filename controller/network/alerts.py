@@ -36,8 +36,8 @@ def raise_alert(db, kind, subject, signature, first, last, now, *, observed, cri
     """Create one row, or extend the row that already covers this subject. Returns the id when created."""
     detail = dict(observed=observed, criteria=criteria, plain=plain, reason=reason,
                   evidence=list(evidence), evidence_count=total or len(evidence))
-    old = db.execute("SELECT * FROM net_alerts WHERE type=? AND subject=? AND first_at-?<=? AND last_at+?>=? "
-                     "ORDER BY last_at DESC LIMIT 1", (kind, subject, cooldown, last, cooldown, first)).fetchone()
+    old = db.execute("SELECT * FROM net_alerts WHERE type=? AND subject=? AND nature=? AND first_at-?<=? AND last_at+?>=? "
+                     "ORDER BY last_at DESC LIMIT 1", (kind, subject, nature, cooldown, last, cooldown, first)).fetchone()
     if old:
         if old["signature"] == signature:
             # The same bucket or window grew. Refresh the measurement without counting a new occurrence.
@@ -312,9 +312,9 @@ def view(row):
     return dict({key: row[key] for key in keys}, title=title, advice=advice, **json.loads(row["detail"]))
 
 
-def listing(db, status="all", kind=None, asset=None, page=1, size=30):
+def listing(db, status="all", kind=None, asset=None, page=1, size=30, *, alert_id=None):
     where, args = ["1"], []
-    for column, value in (("status", None if status == "all" else status), ("type", kind), ("asset_id", asset)):
+    for column, value in (("status", None if status == "all" else status), ("type", kind), ("asset_id", asset), ("id",alert_id)):
         if value:
             where.append(f"a.{column}=?")
             args.append(value)

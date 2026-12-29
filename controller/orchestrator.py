@@ -323,7 +323,8 @@ def attach(router, service, owner, write_owner):
         state = login(request)
         workspace = state.workspace
         scope = Scope(selection=cmd.selection, review=cmd.review)
-        if cmd.selection.period and (not service.network or cmd.selection.monitoring):
+        if cmd.selection.period and (not service.network or cmd.selection.monitoring or cmd.selection.runs
+                                     or cmd.selection.analysis or cmd.selection.start or cmd.selection.end):
             raise HTTPException(422, "INVALID_PERIOD_SCOPE")
         if len(set(cmd.selection.runs)) != len(cmd.selection.runs):
             raise HTTPException(422, "DUPLICATE_RUN")

@@ -270,6 +270,14 @@ def attach_network(app, network, owner, write_owner):
         with store.read() as db:
             return alerts.listing(db, status, type, None, page)
 
+    @router.get("/alerts/{alert}")
+    def get_alert(alert: AlertId, user: str = Depends(owner)):
+        with store.read() as db:
+            rows = alerts.listing(db, alert_id=alert)["items"]
+            if not rows:
+                raise HTTPException(404, "ALERT_NOT_FOUND")
+            return rows[0]
+
     @router.post("/alerts/{alert}")
     def review(alert: AlertId, data: Review, user: str = Depends(write_owner)):
         with store.write() as db:

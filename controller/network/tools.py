@@ -35,6 +35,11 @@ class Reader:
         with self.store.read() as db:
             rows = db.execute("""SELECT name FROM net_assets UNION SELECT value FROM net_identities WHERE kind='host'
                                  UNION SELECT name FROM net_sources
+                                 UNION SELECT title FROM net_cases
+                                 UNION SELECT description FROM net_cases
+                                 UNION SELECT note FROM net_cases
+                                 UNION SELECT note FROM net_assets
+                                 UNION SELECT note FROM net_alerts
                                  UNION SELECT DISTINCT subject FROM net_alerts WHERE type LIKE 'auth%'""")
             names = {row[0].partition(":")[2] if row[0].startswith("src_") else row[0] for row in rows}
         return [name for name in names if len(name) >= 2]

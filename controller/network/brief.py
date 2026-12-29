@@ -41,7 +41,7 @@ class Window(BaseModel):
             return (int(today.timestamp()),now+1,int((today-timedelta(days=1)).timestamp()),
                     int((local-timedelta(days=1)).timestamp())+1)
         span=(7 if self.period=="week" else 1)*86400
-        return now-span,now,now-2*span,now-span
+        return now+1-span,now+1,now+1-2*span,now+1-span
 
 
 def stamp(t):
@@ -87,7 +87,12 @@ def project(db,owner,window,now=None):
         kinds.append(dict(kind=kind,count=n,open=pending,title=alerts.TYPES[kind][0]))
     timeline=[dict(r,title=alerts.TYPES[r["type"]][0]) for r in db.execute("""SELECT id,type,last_at,status,asset_id
         FROM net_alerts WHERE nature=? AND last_at>=? AND last_at<? ORDER BY last_at DESC,id LIMIT 100""",args)]
-    inventory=db.execute("""WITH known AS (SELECT asset_id,min(first_seen) AS seen FROM net_asset_sources
+    logs=[dict(r) for r in db.execute("""SELECT e.id,e.stamp/1000000 AS at,e.kind,e.action FROM net_events e
+        JOIN net_sources s ON e.source_id=s.id WHERE s.nature=? AND e.stamp>=? AND e.stamp<?
+        ORDER BY e.stamp DESC,e.id DESC LIMIT 20""",(nature,a*10**6,b*10**6))]
+    for row in logs:
+        row["label"]=" ".join(alerts.WORDS.get(row[k],"기타") for k in ("kind","action") if row[k])
+    inventory=db.execute("""WITH known AS (SELECT asset_id,min(CASE WHEN source<>'manual' THEN first_seen END) AS seen FROM net_asset_sources
         WHERE nature=? GROUP BY asset_id) SELECT count(*),coalesce(sum(managed),0),coalesce(sum(note<>''),0),
         coalesce(sum(first_seen IS NOT NULL AND seen>=? AND seen<?),0) FROM known JOIN net_assets ON id=asset_id""",args).fetchone()
     tags=Counter()
@@ -111,13 +116,25 @@ def project(db,owner,window,now=None):
     saved=[dict(r) for r in db.execute("""SELECT id,created_at,json_extract(result_json,'$.status') status,
             json_extract(result_json,'$.method') method,json_array_length(result_json,'$.steps') reads
         FROM agent_results WHERE owner_id=? ORDER BY created_at DESC,rowid DESC LIMIT 5""",(owner,))]
+    # Interpret only structured source categories from saved results. Never echo old answers or prompts.
+    categories=Counter()
+    for entry in saved:
+        names={r[0] for r in db.execute("""SELECT json_extract(value,'$.name')
+              FROM agent_results,json_each(result_json,'$.steps')
+              WHERE agent_results.id=? AND owner_id=? AND json_each.type='object'""",(entry["id"],owner))}
+        for label,keys in (("기간·사건",{"period_observation"}),("장비",{"list_managed_assets"}),
+                           ("네트워크",{"get_traffic_summary","list_monitoring_alerts","get_monitor_health","get_local_network_summary"}),
+                           ("로그",{"list_network_alerts","correlate_saved_observations"}),
+                           ("평가",{"get_regression_results","get_security_review_summary"})):
+            if names & keys:
+                categories[label]+=1
     delta=None
     if current["minutes"]>=5 and previous["minutes"]>=5:
         delta=round(current["tx"]/current["minutes"]-previous["tx"]/previous["minutes"])
     return dict(nature=nature,start=a,end=b,previous_start=pa,previous_end=pb,current=current,previous=previous,
-                delta=delta,levels={k:levels[k] for k in cases.LEVELS},kinds=kinds,reviews=reviews,
+                delta=delta,logs=list(reversed(logs)),levels={k:levels[k] for k in cases.LEVELS},kinds=kinds,reviews=reviews,
                 sources=list(sources),inventory=list(inventory),tags=dict(tags),timeline=list(reversed(timeline)),
-                cases=items,pending=pending,uploaded=list(uploaded),saved=saved,
+                cases=items,pending=pending,uploaded=list(uploaded),saved=saved,categories=dict(categories),
                 gaps=sum(r["count"] for r in kinds if r["kind"] in ("data_gap","collection_stopped")))
 
 
