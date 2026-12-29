@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from controller.analysis_scope import provenance, requirements
 from controller import code_review, grounded_answer as llm, integrated, security_controls
-from controller.network import tools as monitoring
+from controller.network import tools as monitoring, intelligence
 from controller.agent_tools import Tool, Sources, local_plan, expand
 from controller.log_investigation import Question, run_structured, usage_meter
 
@@ -153,6 +153,11 @@ class Job:
                 ids.extend(await asyncio.to_thread(sources.network.identifiers))
             question = llm.sanitize(question, ids)
             question = re.sub(r"\S*[/\\]\S*|[\w.-]+\.(?:py|js|ts|json|ya?ml)\b", "[비식별]", question)
+        window = intelligence.choose(s, question, history)
+        if window and sources.network:
+            await intelligence.analyze(self, sources, model, question, window, history)
+            return
+        turns = [h for h in turns if not h.get("period")]
         facts, results = {}, {}
         self.required = requirements(question, s)
         previous = [step["name"] for step in history[-1].steps] if history else []
@@ -318,6 +323,8 @@ def attach(router, service, owner, write_owner):
         state = login(request)
         workspace = state.workspace
         scope = Scope(selection=cmd.selection, review=cmd.review)
+        if cmd.selection.period and (not service.network or cmd.selection.monitoring):
+            raise HTTPException(422, "INVALID_PERIOD_SCOPE")
         if len(set(cmd.selection.runs)) != len(cmd.selection.runs):
             raise HTTPException(422, "DUPLICATE_RUN")
         if cmd.selection.analysis and not repo.log_analysis(user, cmd.selection.analysis, "alerts", 0, 1):
@@ -349,7 +356,11 @@ def attach(router, service, owner, write_owner):
         if job.status not in ("done", "held"):
             raise HTTPException(409, "NO_RESULT")
         # Save only validated findings. Never persist the private prompt or uploaded file.
-        repo.save_agent_result(user, key, dict(method=job.prompt.method, status=job.status,
-                                              answer=job.answer, steps=job.steps))
+        data = dict(method=job.prompt.method, status=job.status, answer=job.answer, steps=job.steps)
+        if job.answer.get("case_id"):
+            from controller.network.cases import save_summary
+            await asyncio.to_thread(save_summary, service.network.store, user, key, data)
+        else:
+            repo.save_agent_result(user, key, data)
         job.saved = True
         return job.public()

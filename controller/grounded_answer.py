@@ -240,15 +240,20 @@ def validate(result, payload, *, basis=()):
     return {**chosen, "format": result.format, "text": text, "rows": rows, "limitation": render(result.limitation)}
 
 
-async def explain(model, question, facts, turns):
+async def explain(model, question, facts, turns, *, incident=False):
     """Bind model-selected sources separately from the prose. Keep raw values on evidence cards."""
     if not model:
         raise HTTPException(403, "OPENAI_CONFIGURATION")
-    table = bool(re.search(r"표로|표 형식|표 형태", question))
-    sentence = bool(re.search(r"한 문장|한 줄", question))
+    table = bool(re.search(r"표로|표 형식|표 형태|비교표", question))
+    sentence = bool(re.search(r"한\s*문장|한\s*줄", question))
     schema = ComparisonTable if table else Explanation
     style = ("표의 각 행에 명확한 항목과 관측을 적는다." if table else
              "본문은 반드시 한 문장으로 쓴다." if sentence else "본문을 짧은 문단으로 작성한다.")
+    if incident:
+        style += """기간 관측은 period_observation 하나만 인용한다. 실제 질문과 직전 같은 기간의 대화에 맞게
+쉬운 말, 기술적 깊이, 시간순 또는 보고서 구조를 조절한다. 저장된 사실만 요약한다.
+수치는 서버 카드에 맡긴다. 메모는 사용자 단서이며 가설을 사실로 간주하지 않는다.
+측정이 없거나 비교 표본이 부족하면 증감 방향이나 원인, 침해를 확정하지 않는다."""
     payload = fit_context(dict(question=question, scope="workspace", facts=facts,
                                references=[secrets.token_hex(6) for _ in facts]), turns)
     try:

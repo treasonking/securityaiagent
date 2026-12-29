@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from controller import assessment_reader as reader, observations, security_report
 from controller import grounded_answer as llm
+from controller.network.brief import Window
 
 
 class Selection(BaseModel):
@@ -21,6 +22,7 @@ class Selection(BaseModel):
     number: int = Field(1, ge=1, le=1000000)
     start: str | None = Field(None, max_length=40)
     end: str | None = Field(None, max_length=40)
+    period: Window | None = None
     # A monitoring alert the operator opened in the UI.
     monitoring: str | None = Field(None, pattern=r"^alr_[a-f0-9]{16}$")
 

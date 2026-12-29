@@ -60,9 +60,9 @@ TITLE = "보안 평가 보고서"
 PDF_LOCK = Lock()
 
 
-def render(parts, fmt):
+def render(parts, fmt, *, heading=TITLE):
     if fmt == "md":
-        return ("# " + TITLE + "\n\n" + "\n\n".join(f"## {n}. {title}\n\n" + "\n".join("- " + p for p in lines)
+        return ("# " + heading + "\n\n" + "\n\n".join(f"## {n}. {title}\n\n" + "\n".join("- " + p for p in lines)
                                                   for n, (title, lines) in enumerate(parts, 1)) + "\n").encode("utf-8-sig")
     if fmt == "html":
         return ("""<!doctype html><html lang="ko"><meta charset="utf-8">
@@ -70,14 +70,14 @@ def render(parts, fmt):
 <title>보안 평가 보고서</title><style>body{max-width:800px;margin:50px auto;padding:18px;
 color:#14382d;font:16px/1.65 'Malgun Gothic',sans-serif}h1{border-top:6px solid #147b60;padding-top:22px}
 h2{font-size:19px;color:#147b60;break-after:avoid}p{overflow-wrap:anywhere}section{break-inside:avoid}
-@media print{section:nth-of-type(5),section:nth-of-type(11){break-before:page}}</style><h1>보안 평가 보고서</h1>"""
+@media print{section:nth-of-type(5),section:nth-of-type(11){break-before:page}}</style><h1>보안 평가 보고서</h1>""".replace(TITLE, html.escape(heading))
                 + "".join(f"<section><h2>{n}. {title}</h2>" + "".join(f"<p>{html.escape(p)}</p>" for p in lines)
                           + "</section>" for n, (title, lines) in enumerate(parts, 1)) + "</html>").encode()
     with PDF_LOCK:
-        return pdf(parts)
+        return pdf(parts, heading)
 
 
-def pdf(parts):
+def pdf(parts, heading=TITLE):
     from reportlab.pdfgen.canvas import Canvas
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
@@ -93,7 +93,7 @@ def pdf(parts):
         pdfmetrics.registerFont(TTFont(face, str(font)))
     out = BytesIO()
     c = Canvas(out, pagesize=A4, invariant=1)
-    c.setTitle(TITLE)
+    c.setTitle(heading)
     page = 0
 
     def begin():
@@ -108,7 +108,7 @@ def pdf(parts):
         c.drawString(44, 802, "SECURITYLAB    /    INTERNAL REVIEW")
         c.setFillColorRGB(1, 1, 1)
         c.setFont(face, 22)
-        c.drawString(44, 758, TITLE)
+        c.drawString(44, 758, heading)
         c.setFont(face, 9)
         c.setFillColorRGB(.22, .4, .34)
         c.drawString(44, 33, "내부 검토용    /    저장 증거 기반")
@@ -117,7 +117,7 @@ def pdf(parts):
 
     y = begin()
     for n, (title, lines) in enumerate(parts, 1):
-        if n in (5, 11) or y < 128:
+        if (heading == TITLE and n in (5, 11)) or y < 128:
             y = begin()
         c.setFont(face, 14)
         c.setFillColorRGB(.02, .43, .32)

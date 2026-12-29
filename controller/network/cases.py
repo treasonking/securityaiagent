@@ -172,3 +172,21 @@ def attach(router, store, owner, write_owner):
                 for x,y in (pair,pair[::-1]):
                     record(db,x,"연결" if data.linked else "분리",{"other":y})
             return details(db,key)
+
+
+def save_summary(store, owner, job_id, data):
+    """Only a completed, server-validated job for the current case revision may be attached."""
+    from common.schemas import utc_now
+    answer = data["answer"]
+    key = answer["case_id"]
+    if data["status"]!="done" or answer.get("hypothesis"):
+        raise HTTPException(409,"확인 가능한 요약만 사건에 저장할 수 있습니다.")
+    with store.write() as db:
+        if db.execute("SELECT 1 FROM agent_results WHERE id=? AND owner_id=?",(job_id,owner)).fetchone():
+            return
+        get(db,key,answer["case_revision"])
+        db.execute("INSERT INTO agent_results VALUES (?,?,?,?)",
+                   (job_id,owner,utc_now(),json.dumps(data,ensure_ascii=False)))
+        summary=answer["text"] or "\n".join(" · ".join(pair) for pair in answer["rows"])
+        db.execute("UPDATE net_cases SET summary=? WHERE id=?",(summary,key))
+        record(db,key,"AI 요약 저장",{"method":data["method"]})

@@ -361,4 +361,6 @@ def attach_network(app, network, owner, write_owner):
 
     from controller.network import cases
     cases.attach(router, store, owner, write_owner)
+    from controller.network import exports
+    exports.attach(router, network, owner, write_owner)
     app.include_router(router)
