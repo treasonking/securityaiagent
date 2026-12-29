@@ -1,5 +1,9 @@
 # SecurityLab AI v1
 
+## 실습 자료와 모델 비교
+
+**Security Assessments → 실습 자료 가져오기**에서 기존 실행 묶음과 정제 로그를 확인한 후 저장한다. 평가 A·B와 방어 로그를 선택해 교차 조회와 연결된 경보를 확인하고 **AI Assistant → 통합 분석**에서 질문한다. **Settings**에서 계정에 허용된 모델과 비교 기록을 확인한다. [사용 방법 및 Windows 업데이트](docs/intelligence_lab.md) · [검증 범위와 실제 측정](reports/intelligence_lab_20261229/README.md)
+
 ## AI 조사 및 코드 검토
 
 **Code Review → SecurityAI 자체 검토 → AI Assistant에서 검토 → 분석 시작** 순서로 저장 자료를 조사한다. 추천 질문을 선택하거나 직접 입력한다. **Security Regression**은 SecurityAI에서 실제 실행한 등록 테스트의 전후 결과를 비교한다. [파일 입력·조회 범위·결과 저장과 검증 방법](docs/agent_review.md)과 [이번 확인 결과](reports/agent_review_20261228/README.md)를 참고한다.

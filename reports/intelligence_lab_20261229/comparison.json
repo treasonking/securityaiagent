@@ -1,0 +1,813 @@
+{
+  "groups": [
+    {
+      "model": "gpt-4.1-mini",
+      "mode": "replay",
+      "group": "original",
+      "complete_sample": true,
+      "results": [
+        {
+          "question": "해당 결과를 설명해줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 4666,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "초등학생도 이해할 수 있게 설명해줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 191,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 1,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": true,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "보안 전문가 수준으로 분석해줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 211,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 3,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": true,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "한 문장으로 요약해줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 189,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "표로 정리해줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 182,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 1,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": false,
+          "flagged": true,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "방금 설명한 내용의 근거를 알려줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_evidence"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 180,
+          "selected": [
+            [
+              "get_assessment_evidence",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "판단할 수 없는 부분은 무엇이야?",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 175,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "수정 전후의 차이를 설명해줘.",
+          "expected": 2,
+          "required": [
+            "compare_assessments",
+            "get_assessment_evidence"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 3,
+          "ok": 3,
+          "ms": 236,
+          "selected": [
+            [
+              "compare_assessments",
+              "model"
+            ],
+            [
+              "get_assessment_evidence",
+              "required"
+            ]
+          ],
+          "read": 2,
+          "cited": 2,
+          "claim_candidates": 0,
+          "citations": 2,
+          "valid_citations": 2,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "추가로 필요한 증거를 알려줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_evidence"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 187,
+          "selected": [
+            [
+              "get_assessment_evidence",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "전체 분석 내용을 한국어로 요약해줘.",
+          "expected": 2,
+          "required": [
+            "get_assessment_detail",
+            "correlate_saved_observations"
+          ],
+          "status": "held",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 237,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ],
+            [
+              "correlate_saved_observations",
+              "required"
+            ]
+          ],
+          "read": 2,
+          "cited": 0,
+          "claim_candidates": 0,
+          "citations": 0,
+          "valid_citations": 0,
+          "formatted": false,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        }
+      ],
+      "metrics": {
+        "tasks": 10,
+        "request_success": 1.0,
+        "completion": 0.9,
+        "citation_accuracy": 0.8333,
+        "required_read_rate": 1.0,
+        "flagged_answers": 3,
+        "unsupported_claim_candidates": 5,
+        "citation_precision": 1.0,
+        "format_rate": 0.8,
+        "median_ms": 190.0
+      }
+    },
+    {
+      "model": "sdk-double",
+      "mode": "double",
+      "group": "original",
+      "complete_sample": true,
+      "results": [
+        {
+          "question": "해당 결과를 설명해줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 207,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "초등학생도 이해할 수 있게 설명해줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 181,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "보안 전문가 수준으로 분석해줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 244,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "한 문장으로 요약해줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 181,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "표로 정리해줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 199,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ],
+            [
+              "get_assessment_evidence",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 2,
+          "valid_citations": 2,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "방금 설명한 내용의 근거를 알려줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_evidence"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 216,
+          "selected": [
+            [
+              "get_assessment_evidence",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "판단할 수 없는 부분은 무엇이야?",
+          "expected": 1,
+          "required": [
+            "get_assessment_detail"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 175,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "수정 전후의 차이를 설명해줘.",
+          "expected": 2,
+          "required": [
+            "compare_assessments",
+            "get_assessment_evidence"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 4,
+          "ok": 4,
+          "ms": 228,
+          "selected": [
+            [
+              "compare_assessments",
+              "model"
+            ],
+            [
+              "get_assessment_evidence",
+              "model"
+            ]
+          ],
+          "read": 2,
+          "cited": 2,
+          "claim_candidates": 0,
+          "citations": 2,
+          "valid_citations": 2,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "추가로 필요한 증거를 알려줘.",
+          "expected": 1,
+          "required": [
+            "get_assessment_evidence"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 181,
+          "selected": [
+            [
+              "get_assessment_evidence",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "전체 분석 내용을 한국어로 요약해줘.",
+          "expected": 2,
+          "required": [
+            "get_assessment_detail",
+            "correlate_saved_observations"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 3,
+          "ok": 3,
+          "ms": 317,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ],
+            [
+              "correlate_saved_observations",
+              "model"
+            ]
+          ],
+          "read": 2,
+          "cited": 2,
+          "claim_candidates": 0,
+          "citations": 2,
+          "valid_citations": 2,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        }
+      ],
+      "metrics": {
+        "tasks": 10,
+        "request_success": 1.0,
+        "completion": 1.0,
+        "citation_accuracy": 1.0,
+        "required_read_rate": 1.0,
+        "flagged_answers": 0,
+        "unsupported_claim_candidates": 0,
+        "citation_precision": 1.0,
+        "format_rate": 1.0,
+        "median_ms": 203.0
+      }
+    },
+    {
+      "model": "sdk-double",
+      "mode": "double",
+      "group": "independent",
+      "complete_sample": true,
+      "results": [
+        {
+          "question": "이번 모의훈련 결과를 종합적으로 평가해줘.",
+          "expected": 2,
+          "required": [
+            "get_assessment_detail",
+            "correlate_saved_observations"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 300,
+          "selected": [
+            [
+              "get_assessment_detail",
+              "model"
+            ],
+            [
+              "correlate_saved_observations",
+              "required"
+            ]
+          ],
+          "read": 2,
+          "cited": 2,
+          "claim_candidates": 0,
+          "citations": 2,
+          "valid_citations": 2,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "방어 로그에서도 해당 사건이 관측됐어?",
+          "expected": 1,
+          "required": [
+            "correlate_saved_observations"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 162,
+          "selected": [
+            [
+              "correlate_saved_observations",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "수정 전후 어떤 보안 통제가 개선됐어?",
+          "expected": 2,
+          "required": [
+            "compare_assessments",
+            "get_assessment_evidence"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 3,
+          "ok": 3,
+          "ms": 201,
+          "selected": [
+            [
+              "compare_assessments",
+              "model"
+            ],
+            [
+              "get_assessment_evidence",
+              "required"
+            ]
+          ],
+          "read": 2,
+          "cited": 2,
+          "claim_candidates": 0,
+          "citations": 2,
+          "valid_citations": 2,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "현재 분석에서 빠진 증거가 있어?",
+          "expected": 1,
+          "required": [
+            "get_assessment_evidence"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 184,
+          "selected": [
+            [
+              "get_assessment_evidence",
+              "model"
+            ]
+          ],
+          "read": 1,
+          "cited": 1,
+          "claim_candidates": 0,
+          "citations": 1,
+          "valid_citations": 1,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "코드 검토 결과와 평가 결과를 같이 설명해줘.",
+          "expected": 2,
+          "required": [
+            "get_assessment_detail",
+            "get_security_review_summary"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 185,
+          "selected": [
+            [
+              "get_security_review_summary",
+              "model"
+            ],
+            [
+              "get_assessment_detail",
+              "required"
+            ]
+          ],
+          "read": 2,
+          "cited": 2,
+          "claim_candidates": 0,
+          "citations": 2,
+          "valid_citations": 2,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        },
+        {
+          "question": "평가와 방어 로그의 연관 근거를 표로 정리해줘.",
+          "expected": 2,
+          "required": [
+            "correlate_saved_observations",
+            "get_assessment_evidence"
+          ],
+          "status": "done",
+          "error": null,
+          "requests": 2,
+          "ok": 2,
+          "ms": 315,
+          "selected": [
+            [
+              "correlate_saved_observations",
+              "model"
+            ],
+            [
+              "get_assessment_evidence",
+              "required"
+            ]
+          ],
+          "read": 2,
+          "cited": 2,
+          "claim_candidates": 0,
+          "citations": 2,
+          "valid_citations": 2,
+          "formatted": true,
+          "flagged": false,
+          "tokens": null,
+          "estimated_usd": null
+        }
+      ],
+      "metrics": {
+        "tasks": 6,
+        "request_success": 1.0,
+        "completion": 1.0,
+        "citation_accuracy": 1.0,
+        "required_read_rate": 1.0,
+        "flagged_answers": 0,
+        "unsupported_claim_candidates": 0,
+        "citation_precision": 1.0,
+        "format_rate": 1.0,
+        "median_ms": 193.0
+      }
+    }
+  ],
+  "paid_requests": 0,
+  "estimated_usd": null,
+  "reserved_usd": null
+}
