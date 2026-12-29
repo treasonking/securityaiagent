@@ -124,8 +124,11 @@ class Server:
     """The real desktop application on another port, with its own temporary data."""
 
     def __init__(self, data, port):
-        self.data, self.port, self.key = data, port, secrets.token_hex(16)
+        self.data, self.port, self.key, self.renewed = data, port, secrets.token_hex(16), 0
         self.start()
+
+    def login(self):
+        self.client.headers["X-CSRF-Token"] = self.client.post("/api/session", json={"access_token": self.key}).raise_for_status().json()["csrf_token"]
 
     def start(self):
         mark = self.data / "pid"
@@ -137,7 +140,7 @@ class Server:
             if self.process.poll() is not None:
                 raise SystemExit("임시 서버를 시작하지 못했습니다. 포트가 사용 중인지 확인하세요.")
             try:
-                self.client.headers["X-CSRF-Token"] = self.client.post("/api/session", json={"access_token": self.key}).raise_for_status().json()["csrf_token"]
+                self.login()
                 break
             except httpx.TransportError:
                 time.sleep(.2)
@@ -146,7 +149,13 @@ class Server:
         self.usage = Usage(int(mark.read_text()))
 
     def get(self, path):
-        return self.client.get(NET + path).raise_for_status().json()
+        response = self.client.get(NET + path)
+        if response.status_code == 401:
+            # A session ends after an hour. Collection goes on, and the person signs in again.
+            self.renewed += 1
+            self.login()
+            response = self.client.get(NET + path)
+        return response.raise_for_status().json()
 
     def post(self, path, body):
         return self.client.post(NET + path, json=body).raise_for_status().json()
@@ -297,7 +306,7 @@ def measure(args):
             machine=dict(cpu=platform.processor(), logical_cpus=os.cpu_count(), system=platform.platform(), python=platform.python_version()),
             method="Separate server process, Windows process counters every 5 s. CPU is a share of all logical CPUs unless stated.",
             data="Interface counters: this PC. Logs, devices and alerts: synthetic.",
-            workload=dict(rows_per_second=args.rate, overview_every_seconds=5, overview_requests=refreshes, rotations=logs.rotated, history_rows=before, damaged_rows=logs.damaged),
+            workload=dict(rows_per_second=args.rate, overview_every_seconds=5, overview_requests=refreshes, rotations=logs.rotated, history_rows=before, damaged_rows=logs.damaged, sessions_renewed=server.renewed),
             targets=dict(idle_cpu_percent_max=5, memory_mb_max=500, refresh_seconds=5),
             idle_without_logs_or_ui=idle, collecting_with_ui=active, database_locked=broken, rows_after_run=steady, rows_after_abrupt_restart=restart,
             new_device_alerts=opened, final_events=health["storage"]["events"], collector_failures=health["failures"])
