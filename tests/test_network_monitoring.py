@@ -8,6 +8,7 @@ import sqlite3
 import sys
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -377,20 +378,52 @@ def test_clock_set_back_does_not_pause_measuring(net):
     assert len(net.monitor.traffic.points) == 4
 
 
-def test_waking_the_collector_does_not_postpone_the_next_pass(net):
-    """Registering or resuming sources wakes it early. The next regular pass must stay where it was."""
-    monitor, waits = Monitor(net.store, read=lambda: [], interval=5), []
+def virtual_passes(monkeypatch, *, wakes=(), cost=0.0, first=0.0, backlog=0, until=120.0):
+    """Start times of every pass of the real loop on a virtual monotonic clock that begins at 100 seconds."""
+    clock, wakes, started = SimpleNamespace(now=100.0), sorted(wakes), []
+    monitor = Monitor(None, read=lambda: [], interval=5)
+    monkeypatch.setattr("controller.network.monitor.time", SimpleNamespace(monotonic=lambda: clock.now))
 
-    class AlwaysEarly(threading.Event):
-        def wait(self, timeout=None):
-            waits.append(timeout)
-            if len(waits) == 10:
+    class Wake:
+        def wait(self, timeout):
+            assert timeout >= 0 and len(started) < 50
+            due = clock.now + timeout
+            # Like threading.Event: a wake-up set during the pass ends the wait at once.
+            clock.now = max(clock.now, wakes.pop(0)) if wakes and wakes[0] < due else due
+            if clock.now > until:
                 monitor.stopping.set()
-            return True
 
-    monitor.wake, monitor.tick = AlwaysEarly(), lambda: False
+        def clear(self):
+            pass
+
+    def tick():
+        started.append(clock.now)
+        clock.now += first if first and len(started) == 1 else cost
+        return len(started) <= backlog
+
+    monitor.wake, monitor.tick = Wake(), tick
     monitor.run()
-    assert len(waits) == 10 and all(0 <= wait <= 5 for wait in waits)
+    return started
+
+
+@pytest.mark.parametrize("options,expected", [
+    (dict(), [100, 105, 110, 115, 120]),
+    (dict(cost=.25), [100, 105, 110, 115, 120]),
+    # Early passes are extra. The pass due at 105 still starts at 105, and so do all later ones.
+    (dict(wakes=[101, 102.5, 104.75]), [100, 101, 102.5, 104.75, 105, 110, 115, 120]),
+    (dict(wakes=[101, 102.5, 112], cost=.25), [100, 101, 102.5, 105, 110, 112, 115, 120]),
+    # Constant wake-ups, as when many sources are registered, cannot push the schedule away.
+    (dict(wakes=[101, 103, 106, 108, 111, 113, 116, 118]), [100, 101, 103, 105, 106, 108, 110, 111, 113, 115, 116, 118, 120]),
+    # An early pass still running at 105 takes the place of that pass. The one at 110 is not moved.
+    (dict(wakes=[104.5], cost=1), [100, 104.5, 110, 115, 120]),
+    # Unread rows are followed up quickly without moving the schedule.
+    (dict(backlog=3), [100, 100.2, 100.4, 100.6, 105, 110, 115, 120]),
+    # After one slow pass the next starts at once, then every 5 seconds. Missed ones are not made up in a burst.
+    (dict(first=12), [100, 112, 117]),
+])
+def test_waking_the_collector_does_not_postpone_the_next_pass(monkeypatch, options, expected):
+    """Registering or resuming sources wakes the collector early. Regular passes keep their planned times."""
+    assert virtual_passes(monkeypatch, **options) == pytest.approx(expected)
 
 
 # --- parsers ----------------------------------------------------------------
