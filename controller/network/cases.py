@@ -150,6 +150,7 @@ def attach(router, store, owner, write_owner):
     @router.post("/cases/{key}/edit")
     def edit(key: CaseId, data: Edit, user: str = Depends(write_owner)):
         with store.write() as db:
+            db.execute("BEGIN IMMEDIATE")
             old = get(db,key,data.revision)
             changed = {k:[old[k],v] for k,v in data.model_dump(exclude={"revision"}).items() if old[k]!=v}
             if changed:
@@ -161,6 +162,7 @@ def attach(router, store, owner, write_owner):
     @router.post("/cases/{key}/link")
     def link(key: CaseId, data: Link, user: str = Depends(write_owner)):
         with store.write() as db:
+            db.execute("BEGIN IMMEDIATE")
             a = get(db,key,data.revision)
             b = get(db,data.other)
             if key == data.other or a["nature"] != b["nature"]:
@@ -182,6 +184,7 @@ def save_summary(store, owner, job_id, data):
     if data["status"]!="done" or answer.get("hypothesis"):
         raise HTTPException(409,"확인 가능한 요약만 사건에 저장할 수 있습니다.")
     with store.write() as db:
+        db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM agent_results WHERE id=? AND owner_id=?",(job_id,owner)).fetchone():
             return
         get(db,key,answer["case_revision"])

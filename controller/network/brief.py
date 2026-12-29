@@ -87,6 +87,13 @@ def project(db,owner,window,now=None):
         kinds.append(dict(kind=kind,count=n,open=pending,title=alerts.TYPES[kind][0]))
     timeline=[dict(r,title=alerts.TYPES[r["type"]][0]) for r in db.execute("""SELECT id,type,last_at,status,asset_id
         FROM net_alerts WHERE nature=? AND last_at>=? AND last_at<? ORDER BY last_at DESC,id LIMIT 100""",args)]
+    for r in timeline:
+        r["severity"]=cases.level(r["type"])
+    # Dedicated drill-downs cannot rely on a sample of the last 20 mixed log rows.
+    failures=[dict(r) for r in db.execute("""SELECT e.id,e.stamp/1000000 AS at FROM net_events e
+        JOIN net_sources s ON e.source_id=s.id WHERE s.nature=? AND e.stamp>=? AND e.stamp<?
+        AND e.kind='auth' AND e.action='failure' ORDER BY e.stamp DESC,e.id DESC LIMIT 20""",
+        (nature,a*10**6,b*10**6))]
     logs=[dict(r) for r in db.execute("""SELECT e.id,e.stamp/1000000 AS at,e.kind,e.action FROM net_events e
         JOIN net_sources s ON e.source_id=s.id WHERE s.nature=? AND e.stamp>=? AND e.stamp<?
         ORDER BY e.stamp DESC,e.id DESC LIMIT 20""",(nature,a*10**6,b*10**6))]
@@ -95,6 +102,11 @@ def project(db,owner,window,now=None):
     inventory=db.execute("""WITH known AS (SELECT asset_id,min(CASE WHEN source<>'manual' THEN first_seen END) AS seen FROM net_asset_sources
         WHERE nature=? GROUP BY asset_id) SELECT count(*),coalesce(sum(managed),0),coalesce(sum(note<>''),0),
         coalesce(sum(first_seen IS NOT NULL AND seen>=? AND seen<?),0) FROM known JOIN net_assets ON id=asset_id""",args).fetchone()
+    fresh=[dict(r) for r in db.execute("""SELECT asset_id AS id,min(s.first_seen) AS at
+        FROM net_asset_sources s JOIN net_assets n ON s.asset_id=n.id
+        WHERE s.nature=? AND s.source<>'manual' AND n.first_seen IS NOT NULL
+        GROUP BY asset_id HAVING min(s.first_seen)>=? AND min(s.first_seen)<?
+        ORDER BY at DESC,asset_id LIMIT 20""",args)]
     tags=Counter()
     for note, in db.execute("""SELECT note FROM net_assets WHERE note<>'' AND id IN
                           (SELECT asset_id FROM net_asset_sources WHERE nature=?)""",(nature,)):
@@ -132,7 +144,7 @@ def project(db,owner,window,now=None):
     if current["minutes"]>=5 and previous["minutes"]>=5:
         delta=round(current["tx"]/current["minutes"]-previous["tx"]/previous["minutes"])
     return dict(nature=nature,start=a,end=b,previous_start=pa,previous_end=pb,current=current,previous=previous,
-                delta=delta,logs=list(reversed(logs)),levels={k:levels[k] for k in cases.LEVELS},kinds=kinds,reviews=reviews,
+                delta=delta,first_seen=fresh,auth_failures=failures,logs=list(reversed(logs)),levels={k:levels[k] for k in cases.LEVELS},kinds=kinds,reviews=reviews,
                 sources=list(sources),inventory=list(inventory),tags=dict(tags),timeline=list(reversed(timeline)),
                 cases=items,pending=pending,uploaded=list(uploaded),saved=saved,categories=dict(categories),
                 gaps=sum(r["count"] for r in kinds if r["kind"] in ("data_gap","collection_stopped")))

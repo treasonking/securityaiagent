@@ -57,7 +57,8 @@ def test_lifecycle(client):
     assert c1["id"] not in view["linked"] and view["proof"]["events"][0]["event"]==11
 
 
-from controller.network import brief, cases, intelligence
+from controller.network import brief, intelligence
+from controller.integrated import Selection
 from tests.test_dialogue import API, assistant, mode
 from tests.test_orchestration import run
 from validation.incident_questions import CASES as QUESTIONS
@@ -107,6 +108,7 @@ def test_large_window(client):
     view=client.post(NET+"/brief",json={"period":"week","nature":"synthetic"}).raise_for_status().json()
     print("100k snapshot ms", round((time.perf_counter()-start)*1000,1))
     assert view["current"]["events"]==100000 and view["current"]["failures"]==75000
+    assert len(view["auth_failures"])==20 and view["first_seen"]==[{"id":"ast_aaaaaaaaaaaaaaaa","at":t-20}]
     assert len(view["logs"])==20 and "PRIVATE" not in str(view)
     assert view["inventory"]==[1,1,1,1] and view["tags"]=={"점검":1}
 
@@ -203,3 +205,29 @@ def test_cloud_scope_and_failure(assistant,monkeypatch):
         assert run(c,scope,"저장 기록을 알려줘.","openai")["error"]=="UNVERIFIED_ANSWER"
     monkeypatch.setattr("validation.dialogue_double.completion",lambda p:dict(scripted(p),references=["not-present"]))
     assert run(c,scope,"실제 기록이야?","openai")["error"]=="UNVERIFIED_ANSWER"
+
+
+def test_routing_and_no_cross_period_history(client):
+    t=int(time.time())
+    populate(client.app.state.network.store,t)
+    assert [intelligence.choose(Selection(workspace=True),q,[]).period
+            for q,_,_ in QUESTIONS[:9]] == ["today","24h","today","week"]+["today"]*5
+    key=seed(client.app.state.network.store,t-5,source="src_aaaaaaaaaaaaaaaa")
+    client.post(NET+"/alerts/"+key,json={"status":"reviewed"}).raise_for_status()
+    job=run(client,dict(workspace=True,period=dict(period="week",nature="synthetic")),
+            "검토한 경보를 타임라인으로 정리해줘.")
+    assert "로그인 성공" in job["answer"]["text"] and "검토 기록 1건" in job["steps"][0]["summary"]
+    assert "보류" not in job["answer"]["text"]
+
+
+def test_stale_summary_and_source_only_suggestion(client):
+    t=int(time.time())-2
+    a=create(client,t,source="file1")
+    b=create(client,t,source="file1")
+    change=CASES+"/"+a["id"]
+    assert client.get(change).json()["suggested"]==[{"id":b["id"],"reasons":["같은 출처","관측 간격 15분 이내"]}]
+    sel=dict(workspace=True,period=dict(period="case",nature="synthetic",case_id=a["id"]))
+    job=run(client,sel,"이 사건을 쉽게 정리해줘.")
+    client.post(change+"/edit",json=dict(title="검토",description="",note="local",severity="low",status="held",revision=1)).raise_for_status()
+    assert client.post(API+"/agent/jobs/"+job["id"]+"/save").status_code==409
+    assert not client.get(change).json()["summary"]

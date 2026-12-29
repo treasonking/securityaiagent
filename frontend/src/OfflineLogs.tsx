@@ -206,6 +206,9 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
   const evaluation = ["overview","reports","export","settings"].includes(area) || (area === "chat" && source === "integrated");
   const monitored = !!config.network;
   const network = useNetworkTab(restoreTab(sessionStorage.getItem("net-tab")));
+  // Keep the dashboard selection while following an evidence link or asking a follow-up.
+  const [period,setPeriod]=useState<Period>({period:"today",nature:"actual"});
+  const [dates,setDates]=useState(["",""]);
   const [picked, pick] = useState<{ alert: string | null; question: string; period?:Period }>({ alert: null, question: "" });
   function navigate(next: Area) {
     if (next === "chat") setSource(area==="incident"||area==="logs"&&(!monitored||network.tab==="log")?"findings":"integrated");
@@ -342,7 +345,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
           {area==="reports" && <p>저장된 증거를 다시 판정합니다. 새 검사를 실행하지 않습니다.</p>}
           {area === "logs" && (!monitored || network.tab === "log") && <>
           <p>방화벽 흐름과 인증 기록을 분석합니다. 서버의 임시 사본은 삭제하고 분석 결과와 근거 ID를 이력에 저장합니다.</p></>}</header>
-        {monitor && area==="overview" && <Dashboard go={monitor.go} ask={askPeriod}/>}
+        {monitor && area==="overview" && <Dashboard go={monitor.go} ask={askPeriod} period={period} set={setPeriod} dates={dates} change={setDates}/>}
         {monitored && area === "logs" ? <Network askPeriod={askPeriod} tab={network.tab} focus={network.focus} go={network.go} ask={ask}
           log={<>{intake}{content}</>}/> : <>{area === "logs" && intake}{content}</>}
         </ModelBar>

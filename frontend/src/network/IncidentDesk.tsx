@@ -91,7 +91,9 @@ function Card({item,others,go,ask,update}:{item:Detail;others:Item[];update:()=>
       <option value="">직접 선택</option>{others.filter(x=>x.id!==item.id&&x.nature===item.nature&&!item.linked.includes(x.id))
         .map(x=><option key={x.id} value={x.id}>{x.title} · {x.id.slice(-7)}</option>)}</select>
       <button disabled={busy||dirty||!other} onClick={()=>link(other,true)}>연결</button></div>
-    <h3>AI 요약</h3><p className="inc-text">{item.summary||"저장한 요약이 없습니다. AI에서 검토 후 결과 저장을 누르세요."}</p>
+    <h3>AI 요약</h3>
+    {item.summary&&<small>저장 시점의 요약입니다. 이후 변경은 반영하지 않습니다.</small>}
+    <p className="inc-text">{item.summary||"저장한 요약이 없습니다. AI에서 검토 후 결과 저장을 누르세요."}</p>
     <button disabled={dirty||busy} onClick={()=>ask(period,"이 사건의 관측과 판단 한계를 요약해줘.")}>AI에서 이 사건 분석 ↗</button>
     <details><summary>변경 이력 {item.history.length}건</summary>
       {item.history.map(r=><p key={r.revision}>{when(r.at)} · {r.action} · {Object.entries(r.changes).map(([k,v])=>k+" "+(Array.isArray(v)?v.join(" → "):String(v))).join(" / ")}</p>)}
@@ -124,12 +126,15 @@ type Brief={
   start:number;end:number;previous_start:number;previous_end:number;current:Traffic;previous:Traffic;delta:number|null;
   inventory:number[];sources:number[];running:boolean;failures:number;levels:Record<keyof typeof levels,number>;
   gaps:number;pending:Item[];reviews:number;cases:Item[];
-  timeline:{id:string;title:string;last_at:number;status:string}[];
+  first_seen:{id:string;at:number}[];auth_failures:{id:number;at:number}[];
+  timeline:{id:string;title:string;last_at:number;status:string;severity:keyof typeof levels}[];
   saved:{id:string;created_at:string;status:string;method:string;reads:number}[];
   logs:{at:number;id:number;label:string}[];
 };
 
-export function Dashboard({ask,go}:DeskProps){
+type Filters={period:Period;set:(v:Period)=>void;dates:string[];change:(v:string[])=>void};
+type Metric="pending"|"first_seen"|"auth_failures"|keyof typeof levels;
+export function Dashboard({ask,go,period,set,dates,change}:DeskProps&Filters){
   const [saved,select]=useState<Saved>();
   const [savedError,notice]=useState("");
   const [fetching,waiting]=useState(false);
@@ -143,14 +148,13 @@ export function Dashboard({ask,go}:DeskProps){
     }catch{notice("저장된 답변을 열지 못했습니다.");}
     finally{waiting(false);}
   }
-  const [period,set]=useState<Period>({period:"today",nature:"actual"});
-  const [dates,change]=useState(["",""]);
+  const [detail,open]=useState<Metric>();
   const [problem,fail]=useState("");
   const [revision,reload]=useState(0);
   const [data,show]=useState<Brief>();
   useEffect(()=>{
     let live=true;
-    show(undefined);fail("");
+    show(undefined);fail("");open(undefined);
     const body=reportWindow(period,dates);
     if(!body){fail("시작과 종료 시각을 지정하세요. 최대 90일까지 조회할 수 있습니다.");return;}
     void net<Brief>("/brief",body).then(v=>{if(live)show(v);}).catch(e=>{if(live)fail(e.message);});
@@ -173,16 +177,33 @@ export function Dashboard({ask,go}:DeskProps){
       <small>관측 {when(d.start)} ~ {when(d.end)} 미만 · 비교 {when(d.previous_start)} ~ {when(d.previous_end)} 미만</small>
       <p>로그 {d.current.events.toLocaleString()}건 · 검토 기록 {d.reviews}건 · 이전 구간 로그 {d.previous.events.toLocaleString()}건</p>
       <div className="inc-stats">
-        <button onClick={()=>document.getElementById("inc-evidence")?.click()}><span>인증 실패 · 이전 {d.previous.events?d.previous.failures+"건":"기록 없음"}</span>
+        <button onClick={()=>open("auth_failures")}><span>인증 실패 · 이전 {d.previous.events?d.previous.failures+"건":"기록 없음"}</span>
           <b>{d.current.events?d.current.failures+"건":"기록 없음"}</b></button>
-        <button onClick={()=>go("cases")}><span>검토할 사건 · 전체 기간</span><b>{d.pending.length}건</b></button>
-        <button onClick={()=>go("assets")}><span>첫 관측 장비</span><b>{d.inventory[3]}대</b></button>
+        <button onClick={()=>open("pending")}><span>검토할 사건 · 전체 기간</span><b>{d.pending.length}건</b></button>
+        <button onClick={()=>open("first_seen")}><span>첫 관측 장비</span><b>{d.inventory[3]}대</b></button>
         <button onClick={()=>go("settings")}><span>수집기 {d.running?"동작":"중지"} · 오류 {d.failures}회</span>
           <b>출처 {d.sources[1]} / {d.sources[0]}</b></button>
       </div>
+      {detail&&<article className="inc-drill" aria-live="polite">
+        <div className="ws-line"><h3>{detail==="auth_failures"?"인증 실패 · 최근 20건":
+          detail==="pending"?"미종결 사건 · 중요도순":detail==="first_seen"?"첫 관측 장비 · 최근 20대":
+          "중요도 "+levels[detail]+" · 최근 경보 100건 중"}</h3><button onClick={()=>open(undefined)}>닫기</button></div>
+        <div className="inc-stream">
+          {detail==="auth_failures"?d.auth_failures.map(e=><p key={e.id}>{when(e.at)} · 인증 실패 · 이벤트 #{e.id}</p>):
+           detail==="first_seen"?d.first_seen.map(r=><button key={r.id} onClick={()=>go("assets",r.id)}>{when(r.at)} · 장비 {r.id.slice(-7)} ↗</button>):
+           detail==="pending"?d.pending.map(r=><button key={r.id} onClick={()=>go("cases",r.id)}>
+             {levels[r.severity]} · {states[r.status]} · 사건 {r.id.slice(-7)} ↗</button>):
+           d.timeline.filter(r=>r.severity===detail).reverse().map(r=><button key={r.id} onClick={()=>go("alerts",r.id)}>
+             {when(r.last_at)} · {r.title} ↗</button>)}
+        </div>
+        {detail==="auth_failures"?<button onClick={()=>go("settings")}>수집 출처 확인</button>:
+          detail==="first_seen"?<button onClick={()=>go("assets")}>모든 장비 보기</button>:
+          detail==="pending"?<button onClick={()=>go("cases")}>모든 사건 보기</button>:
+          <button onClick={()=>go("alerts")}>모든 경보 보기</button>}
+      </article>}
       <div className="inc-grid"><div>
         <h3>경보 중요도 · 마지막 관측 기준</h3>
-        {Object.entries(levels).map(([k,v])=>{const n=d.levels[k as keyof typeof levels];return <button key={k} className="inc-bar" onClick={()=>go("alerts")}>
+        {Object.entries(levels).map(([k,v])=>{const n=d.levels[k as keyof typeof levels];return <button key={k} className="inc-bar" onClick={()=>open(k as keyof typeof levels)}>
           {v}<meter max={Math.max(1,...Object.values(d.levels))} value={n}/><b>{n}건</b></button>;})}
         <small>유형별 검토 우선순위 · 누락과 중단 경보 {d.gaps}건 · 제외 {d.current.exclusions}행</small>
       </div><div><h3>이 PC의 송수신 변화</h3>
@@ -207,7 +228,7 @@ export function Dashboard({ask,go}:DeskProps){
         {saved&&<article className="inc-stream"><button onClick={()=>select(undefined)}>닫기</button>
           <h3>저장 결과 · {saved.id.slice(0,6)}</h3><Answer job={saved}/></article>}
       </section></div>
-      <details><summary id="inc-evidence">시간순 근거 · 로그 {d.current.events}건 중 최근 20건, 경보 최대 100건</summary>
+      <details><summary>시간순 근거 · 로그 {d.current.events}건 중 최근 20건, 경보 최대 100건</summary>
         <div className="inc-stream">{orderedTimeline(d.logs,d.timeline).map(l=>typeof l.id==="number"?
           <p key={l.id}>{when(l.at)} · {l.label} · #{l.id}</p>:
           <button key={l.id} onClick={()=>go("alerts",String(l.id))}>{when(l.at)} · {l.label} ↗</button>)}</div>

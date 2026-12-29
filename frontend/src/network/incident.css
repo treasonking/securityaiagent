@@ -20,3 +20,7 @@
 .inc-text{white-space:pre-wrap}
 .agent-panel>form{position:sticky;bottom:0;background:white;z-index:1}
 @media(max-width:850px){.inc-stats{grid-template-columns:1fr 1fr}.inc-grid{grid-template-columns:1fr}.inc-hub .inc-stats button{padding:10px}.inc-stats b{font-size:16px}}
+
+.inc-drill{border:1px solid #c2d9d2;border-radius:12px;background:#f6faf9;padding:14px}
+.inc-drill .inc-stream{margin:10px 0}
+.inc-drill .inc-stream:empty::before{content:"표시 범위에 해당하는 기록이 없습니다.";font-size:14px}

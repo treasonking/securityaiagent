@@ -13,6 +13,7 @@ const phase:Record<string,string>={planning:"자료 선택 중",reading:"근거 
   failed:"실패",cancelled:"중지됨",held:"판정 보류",done:"완료"};
 const issue:Record<string,string>={
   PLAN_LIMIT_OR_REPEAT:"중복 조회 또는 단계 한도를 확인해 중지했습니다.",
+  DATA_ERROR:"선택한 범위의 자료를 확인할 수 없습니다.", QUESTION_TOO_LONG:"질문과 근거가 너무 깁니다. 기간 또는 질문을 줄여주세요.",
   OPENAI_TIMEOUT:"모델 응답 시간이 초과됐습니다.", OPENAI_FAILURE:"모델 서비스에 연결할 수 없습니다.",
   OPENAI_AUTH:"OpenAI 인증을 확인하세요.", OPENAI_LIMIT:"OpenAI 사용 한도에 도달했습니다.",
   DIALOGUE_CHANGED:"조회 중 근거가 변경되었습니다. 새로고침해 주세요.",

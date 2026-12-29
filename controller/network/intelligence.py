@@ -50,7 +50,7 @@ def facts(d):
     group_notes=", ".join(f"{key} 조회 {count}건" for key,count in d["categories"].items())
     return {"관측":brief.summary(d),"송수신":brief.traffic(d),
             "장비":f"등록 {n}대, 관리 {managed}대, 첫 관측 {fresh}대 · 메모 있는 장비 {noted}대 " + tags,
-            "경보":(types or "경보 기록 없음")+f" · 현재 검토 대상 사건 {len(d['pending'])}건",
+            "경보":(types or "경보 기록 없음")+f" · 기간과 무관한 현재 검토 대상 사건 {len(d['pending'])}건",
             "시간순":events or "시각이 있는 기록 없음",
             "수집":f"등록한 출처 {d['sources'][0]}개, 현재 수집 설정 {d['sources'][1]}개, 오류 {d['sources'][2]}개 · "+brief.missing(d),
             "별도 이력":f"로그 분석 전체 {d['uploaded'][0]}건 · 경보 {d['uploaded'][1]}건 · 최근 저장 분석 {len(saved)}건 중 "
@@ -63,6 +63,8 @@ def explain_local(d,question,style,previous):
     pick=next((k for k,pattern in (("송수신","트래픽|송수신|송신량"),("장비","장비|메모"),("수집","누락|수집|판단할 수 없"),
                  ("경보","반복|우선순위|사건|경보"),("시간순","시간순|타임라인"),("별도 이력","저장|분석 이력"))
                if k in data and re.search(pattern,question)),None)
+    if pick is None and "사건" in data and "메모" in question:
+        pick="검토"
     if pick is None and re.search("방금|그럼|그걸|앞서|더 쉽게|위 내용|다시|그 이유",question):
         pick=previous
     pick=pick if pick in data else next(iter(data))
@@ -86,6 +88,9 @@ def explain_local(d,question,style,previous):
         advice="출처별 마지막 수신 시각과 파일 제외 기록을 확인하세요."
     if pick=="송수신":
         advice="주 연결의 관측 분 수와 같은 시간대의 백업·업데이트 일정을 대조하세요."
+    if "우선" in question and d.get("pending"):
+        first=d["pending"][0]
+        advice="미종결 사건 중 "+cases.LEVELS[first["severity"]]+" 중요도의 "+alerts.TYPES[first["kind"]][0]+"부터 확인하세요. "+alerts.TYPES[first["kind"]][1]
     if "반복" in question and "kinds" in d:
         repeated=[f"{k['title']} {k['count']}건" for k in d["kinds"] if k["count"]>1]
         data["경보"]=("같은 종류의 경보가 여러 건 있습니다. "+", ".join(repeated) if repeated
@@ -131,7 +136,11 @@ async def analyze(job, sources, model, question, window, history):
     case=d.get("case")
     job.required=[KEY]
     job.plans=[[KEY]]
-    same=[j.context for j in history if j.context and j.context.get("period")==window]
+    same=[]
+    for j in reversed(history):
+        if not j.context or j.context.get("period")!=window or (j.answer or {}).get("hypothesis"):
+            break
+        same.insert(0,j.context)
     style=next((k for k,pattern in FORMATS if re.search(pattern,question)),"plain")
     answer=explain_local(d,question,style,same[-1]["focus"] if same else None)
     observation=brief.label(d)+"\n"+"\n".join(f"{k} · {v}" for k,v in facts(d).items())
@@ -151,7 +160,8 @@ async def analyze(job, sources, model, question, window, history):
                       rows=[],format="prose",missing=[KEY])
     elif external:
         # Only computed observations, a sanitized question and prior same-window model turns.
-        turns=[h for h in same if h["method"]=="openai"][-llm.MAX_PAIRS:]
+        # fit_context stops at an offline turn. Never skip over that privacy boundary.
+        turns=same[-llm.MAX_PAIRS:]
         generated=await job.measured(llm.explain(model,question,{KEY:observation},turns,incident=True))
         prose=" ".join([generated["text"],*(c for row in generated["rows"] for c in row)])
         direction=re.search(r"(?:트래픽|송신량|송신).{0,12}(증가|감소)(?:했|하였|했습니다|한 것으로 확인)",prose)
