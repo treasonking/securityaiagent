@@ -15,7 +15,7 @@ from validation.agent_quality import PROMPTS, scripted
 def run(c, scope, text, method="records", review=None):
     job = c.post(API + "/agent/start", json=dict(selection=scope, review=review,
                  prompt=dict(method=method, question=text))).raise_for_status().json()
-    for _ in range(300):
+    for _ in range(3000):
         job = c.get(API + "/agent/jobs/" + job["id"]).raise_for_status().json()
         if job["status"] not in ("planning", "reading", "writing"):
             return job

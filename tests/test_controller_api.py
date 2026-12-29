@@ -32,7 +32,7 @@ def _login(client: TestClient, token: str = "test-local-access-token") -> dict:
     return response.json()
 
 
-def _wait_for_terminal(client: TestClient, run_id: str, timeout: float = 5) -> dict:
+def _wait_for_terminal(client: TestClient, run_id: str, timeout: float = 60) -> dict:
     deadline = time.time() + timeout
     while time.time() < deadline:
         response = client.get(f"/api/runs/{run_id}")

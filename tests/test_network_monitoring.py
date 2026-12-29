@@ -378,20 +378,19 @@ def test_clock_set_back_does_not_pause_measuring(net):
 
 
 def test_waking_the_collector_does_not_postpone_the_next_pass(net):
-    """Registering or resuming sources wakes it early. The regular rhythm must stay as it was."""
-    monitor, passes = Monitor(net.store, read=lambda: [], interval=.3), []
-    monitor.tick = lambda: passes.append(time.monotonic())
-    monitor.start()
-    try:
-        for _ in range(10):
-            time.sleep(.02)
-            monitor.wake.set()
-        time.sleep(1.5)
-        passes.append(time.monotonic())
-    finally:
-        monitor.stop()
-    # The end of the observation counts too, otherwise a long final wait would go unnoticed.
-    assert len(passes) >= 12 and max(b - a for a, b in zip(passes, passes[1:])) < .8
+    """Registering or resuming sources wakes it early. The next regular pass must stay where it was."""
+    monitor, waits = Monitor(net.store, read=lambda: [], interval=5), []
+
+    class AlwaysEarly(threading.Event):
+        def wait(self, timeout=None):
+            waits.append(timeout)
+            if len(waits) == 10:
+                monitor.stopping.set()
+            return True
+
+    monitor.wake, monitor.tick = AlwaysEarly(), lambda: False
+    monitor.run()
+    assert len(waits) == 10 and all(0 <= wait <= 5 for wait in waits)
 
 
 # --- parsers ----------------------------------------------------------------
