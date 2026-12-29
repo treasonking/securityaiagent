@@ -279,6 +279,8 @@ def attach_network(app, network, owner, write_owner):
                 db.execute("UPDATE net_alerts SET status=? WHERE id=?", (data.status, alert))
             if data.note is not None:
                 db.execute("UPDATE net_alerts SET note=? WHERE id=?", (note_text(data.note), alert))
+            db.execute("""INSERT INTO net_review_history(alert_id,at,status,annotated)
+                          SELECT id,?,status,note<>'' FROM net_alerts WHERE id=?""",(int(time.time()),alert))
             return alerts.view(db.execute("SELECT * FROM net_alerts WHERE id=?", (alert,)).fetchone())
 
     # --- monitoring sources and settings
@@ -357,4 +359,6 @@ def attach_network(app, network, owner, write_owner):
         with store.read() as db:
             return store.settings(db)
 
+    from controller.network import cases
+    cases.attach(router, store, owner, write_owner)
     app.include_router(router)

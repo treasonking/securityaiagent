@@ -942,7 +942,7 @@ def test_migration_from_previous_version(tmp_path):
         assert db.execute("SELECT max(version) FROM schema_version").fetchone()[0] == 5
     for _ in range(2):
         net = Network(Repository(path), read=lambda: [])
-        assert rows(net, "SELECT max(version) v FROM schema_version") == [dict(v=6)]
+        assert rows(net, "SELECT version v FROM schema_version WHERE version>=6 ORDER BY version") == [dict(v=6),dict(v=7)]
         assert "기존 메모" in rows(net, "SELECT answer_json FROM log_notes")[0]["answer_json"]
         assert net.store.repo.agent_results("local-user")[0]["status"] == "done"
     # The previous release opens the upgraded file: every added table is additive.

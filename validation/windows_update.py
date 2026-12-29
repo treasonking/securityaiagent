@@ -114,7 +114,7 @@ def verify(home, commit, wheels):
     use(active, "first")
     assert content(database) == saved
     with closing(sqlite3.connect(database)) as db:
-        assert db.execute("SELECT max(version) FROM schema_version").fetchone()[0] == 6
+        assert [r[0] for r in db.execute("SELECT version FROM schema_version WHERE version>=6 ORDER BY version")] == [6, 7]
     digest = updater.identity(database)
 
     def failure():

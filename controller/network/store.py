@@ -104,8 +104,10 @@ class Store:
     def __init__(self, repo: Repository):
         self.repo = repo
         with self.write() as db:
-            db.executescript(SCHEMA)
+            from controller.network.cases import SCHEMA as CASE_SCHEMA
+            db.executescript(SCHEMA + CASE_SCHEMA)
             db.execute("INSERT OR IGNORE INTO schema_version(version, applied_at) VALUES (6, datetime('now'))")
+            db.execute("INSERT OR IGNORE INTO schema_version(version, applied_at) VALUES (7, datetime('now'))")
 
     def read(self):
         return self.repo._connect()
