@@ -53,6 +53,8 @@ WORKSPACE_INSTRUCTIONS = """저장된 보안 실습 관측을 한국어로 설�
 본문은 한국어로 짧게 작성한다. 평가 구분은 반드시 '평가 A', '평가 B'로 쓴다. 순서 숫자를 쓰지 않는다. 질문이 전문가용이면 기술적으로 답한다.
 basis에는 답변 근거로 사용한 facts 키를 정확히 넣고, references에는 입력 references를 순서대로 전부 복사한다.
 비교 결과와 교차 조회 근거가 제공된 비교 답변에서는 반드시 두 자료를 모두 인용한다.
+네트워크 모니터링 자료에서는 이 PC의 카운터와 등록한 로그의 관측을 구분하고 합산하지 않는다.
+신규 장비를 악성이라 하지 않고, 관측되지 않은 장비를 오프라인이라 하지 않는다. 합성 자료는 합성이라고 밝힌다.
 본문과 한계에는 키, 임시 인용, 중괄호를 넣지 않는다. 한계는 짧게 적는다.
 """
 
@@ -183,7 +185,7 @@ UNSUPPORTED = re.compile(
 
 # English fragments may look like invented log IDs. Permit common defensive terminology
 # only in Korean prose. Fact slots and the separately validated citations carry all IDs.
-TERMS = frozenset("A B AI API HTTP HTTPS IP TLS MFA OTP SSO VPN EDR IDS IPS DNS SIEM WAF TCP UDP SSH JSON NAT URL IAM OS SOC UA RDP".split())
+TERMS = frozenset("A B AI API HTTP HTTPS IP TLS MFA OTP SSO VPN EDR IDS IPS DNS SIEM WAF TCP UDP SSH JSON NAT URL IAM OS SOC UA RDP PC LAN MAC DHCP CSV Zeek Suricata Windows".upper().split())
 
 
 def validate(result, payload, *, basis=()):

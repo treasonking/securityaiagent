@@ -71,8 +71,9 @@ class Login:
 
 
 class Dialogues:
-    def __init__(self, repo, model, reports, ttl):
+    def __init__(self, repo, model, reports, ttl, network=None):
         self.investigations = Investigations(repo, model)
+        self.network = network
         self.reports = Path(reports)
         self.ttl = ttl
         self.sessions = OrderedDict()
@@ -218,8 +219,8 @@ class Dialogues:
                     evaluations=source if isinstance(cmd.scope, ReportScope) else [])
 
 
-def attach_dialogues(app, repo, owner, write_owner, model, reports, ttl):
-    service = Dialogues(repo, model, reports, ttl)
+def attach_dialogues(app, repo, owner, write_owner, model, reports, ttl, *, network=None):
+    service = Dialogues(repo, model, reports, ttl, network)
     router = APIRouter(prefix="/api/offline-logs/assistant")
 
     @router.get("/mode")

@@ -3,6 +3,7 @@ import { Answer, api, exportMemo, type Saved, type Controls } from "./ControlCen
 import { active, replaceJob } from "./agent.js";
 import { useAssistant } from "./Assistant";
 import type { Selection } from "./workspace.js";
+import { restoreTab, type Tab } from "./network/net.js";
 
 type Job = Saved & {
   timings:Record<string,number>;required:string[];question:string; error:string|null; saved:boolean; plans:string[][];
@@ -20,13 +21,19 @@ const issue:Record<string,string>={
 const suggestions=["현재 프로젝트의 보안 구현 상태를 정리해줘.","이전 평가와 현재 평가를 비교해줘.",
   "기존 보안 테스트에서 새로 실패한 항목을 정리해줘.","근거가 부족한 항목을 알려줘.","이번 모의훈련 결과를 종합적으로 평가해줘.","방어 로그에서도 해당 사건이 관측됐어?",
   "코드 검토 결과와 평가 결과를 같이 설명해줘.","개발자에게 전달할 수정 권고를 정리해줘."];
+const networkSuggestions=["지금 네트워크 상태를 요약해줘.","최근 1시간 동안 무엇이 변했어?","새로 관측된 장비가 있어?",
+  "평소보다 송신량이 증가한 장비가 있어?","현재 모니터링이 정상적으로 동작하고 있어?","방어 관점에서 우선 확인할 항목을 정리해줘."];
+const networkTools:Record<string,Tab>={get_local_network_summary:"overview",list_managed_assets:"assets",get_asset_observations:"assets",
+  get_traffic_summary:"traffic",list_monitoring_alerts:"alerts",get_monitor_health:"settings",compare_observation_periods:"traffic"};
 const jobsPath="agent/jobs/";
+// `alert` is chosen by the operator on the monitoring screen, never by the model.
+export type Monitor={alert:string|null;question:string;clear:()=>void;go:(tab:Tab,id?:string)=>void};
 
-export default function AgentPanel({selection,jump}:{selection:Selection;jump:()=>void}){
+export default function AgentPanel({selection,jump,monitor}:{selection:Selection;jump:()=>void;monitor?:Monitor}){
   const {mode,selecting,navigate}=useAssistant();
   const [controls,setControls]=useState<Controls>();
   const [jobs,setJobs]=useState<Job[]>([]);
-  const [question,setQuestion]=useState("");
+  const [question,setQuestion]=useState(monitor?.question??"");
   const [busy,setBusy]=useState(false);
   const [problem,setProblem]=useState("");
   const [reload,refresh]=useState(0);
@@ -80,7 +87,8 @@ export default function AgentPanel({selection,jump}:{selection:Selection;jump:()
   }
 
   function follow(name:string){
-    if(name==="get_security_review_summary")navigate("code");
+    if(monitor&&networkTools[name])monitor.go(networkTools[name]);
+    else if(name==="get_security_review_summary")navigate("code");
     else if(name==="get_regression_results")navigate("regression");
     else if(name==="generate_report_draft")navigate("export");
     else if(name==="list_network_alerts")navigate("logs");
@@ -94,10 +102,13 @@ export default function AgentPanel({selection,jump}:{selection:Selection;jump:()
     <div className="agent-scope"><button onClick={()=>navigate("code")}>
       {controls?.review?"검토 파일 "+controls.review.files+"개":"코드 검토 열기"} ↗</button>
       <button onClick={()=>navigate("regression")}>SecurityAI 회귀 {controls?.regression.length??"…"}그룹 ↗</button>
+      {monitor?.alert&&<span className="net-tag">선택한 모니터링 경보 <button onClick={()=>monitor.go("alerts",monitor.alert!)}>열기</button><button onClick={monitor.clear}>선택 해제</button></span>}
       <small>{mode?.method==="openai"?"질문당 최대 4회 외부 호출 · 원문 입력 주의":"오프라인 · 등록 자료에서 읽기 전용 조회"}</small>
     </div>
     <div className="agent-feed" ref={feed}>
-      {!jobs.length&&<div className="agent-empty"><p>어떤 자료를 함께 확인할까요?</p>
+      {!jobs.length&&<div className="agent-empty">{monitor&&<><p>네트워크 모니터링</p>
+        {networkSuggestions.map(q=><button key={q} onClick={()=>setQuestion(q)}>{q}</button>)}</>}
+        <p>{monitor?"보안 평가와 코드":"어떤 자료를 함께 확인할까요?"}</p>
         {suggestions.map(q=><button key={q} onClick={()=>setQuestion(q)}>{q}</button>)}</div>}
       {jobs.map((job,i)=><article key={job.id}>
         <p><b>{job.question}</b></p>
@@ -116,6 +127,8 @@ export default function AgentPanel({selection,jump}:{selection:Selection;jump:()
             <div className="ws-line"><button onClick={()=>follow(s.name)}>{s.name} ↗</button>
               <small>{s.origin==="required"?"서버 필수 대조 · ":s.origin==="model"?"모델 선택 · ":s.origin==="local"?"오프라인 선택 · ":""}{job.answer?.selected.includes(s.name)?"인용 · ":""}{phase[s.status]} · {s.count}건 · {s.ms} ms</small></div>
             <small>{s.source} · {s.scope}</small><p>{s.summary}</p>
+            {monitor&&!!s.refs?.length&&<div className="agent-refs"><small>화면에서 근거 열기</small>{s.refs.map((r,n)=>
+              <button key={n} onClick={()=>monitor.go(restoreTab(r.area),r.id??undefined)}>{r.label} ↗</button>)}</div>}
           </div>)}
         </details>}
       </article>)}

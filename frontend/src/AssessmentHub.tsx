@@ -3,7 +3,7 @@ import { investigationRequest, writeHeaders } from "./api";
 import { type Evaluation, useAssistant } from "./Assistant";
 import LabImport from "./LabImport";
 import ModelStudy from "./ModelStudy";
-import AgentPanel from "./AgentPanel";
+import AgentPanel, { type Monitor } from "./AgentPanel";
 import { filtered, selectionKey, type Selection } from "./workspace.js";
 import { selection, type Cursor } from "./log-selection.js";
 import "./workspace.css";
@@ -28,7 +28,7 @@ type View = {
 };
 type Props = {cursor:Cursor|null;runs:string[];setRuns:(ids:string[])=>void;
   range:string[];setRange:(v:string[])=>void;choose:(c:Cursor|null)=>void;
-  sample:()=>void;revision:number};
+  sample:()=>void;revision:number;monitor?:Monitor};
 const btnLabels:Record<string,string>={VULNERABLE:"취약",BLOCKED_BY_ACCESS_CONTROL:"차단",INCONCLUSIVE:"보류"};
 const names:Record<string,string>={lab:"실습 가져오기",linked:"연관 분석 실습",exercise:"혼합 샘플",normal:"정상 샘플",upload:"업로드한 로그"};
 const stamp=(s:string)=>s ? s.slice(0,16).replace("T"," ") : "시각 미상";
@@ -203,7 +203,7 @@ export default function Workspace(props:Props){
   const board=useData<Overview>("overview",props.revision+refresh);
   const {runs,setRuns,range,setRange,cursor,choose}=props;
   const open=(id:string)=>{setRuns([id]);setRange(["",""]);if(area==="overview")navigate("reports");};
-  const scope=selectionKey(runs,cursor,range.map(v=>v?v+"Z":""));
+  const scope=selectionKey(runs,cursor,range.map(v=>v?v+"Z":""),props.monitor?.alert);
   const data=useData<View>("review",refresh,scope);
   const state=board?.data;
   const view=data?.data;
@@ -248,7 +248,7 @@ export default function Workspace(props:Props){
     {controls}{actions}
     {data?.error&&<p className="log-alert">{data.error}</p>}
     {!data&&<p>저장 자료를 확인하고 있습니다…</p>}
-    {view&&area==="chat"&&<AgentPanel key={JSON.stringify(scope)+refresh} selection={scope} jump={()=>jump(scope.number)}/>}
+    {view&&area==="chat"&&<AgentPanel key={JSON.stringify(scope)+refresh} selection={scope} jump={()=>jump(scope.number)} monitor={props.monitor}/>}
     {view&&area==="export"&&view.preview&&<Download key={view.preview.digest} preview={view.preview} selection={scope}/>}
     {view&&!first&&area!=="chat"&&<p>평가 A를 선택하세요. 비교하려면 같은 조건의 후속 평가를 B로 선택하세요.</p>}
     {view?.comparison&&<section className="ws-compare" data-status={view.comparison.status}>

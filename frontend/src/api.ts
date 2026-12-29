@@ -50,7 +50,7 @@ export type RunState = {
 };
 
 export type AppConfig = {
-  offline_logs: { max_bytes: number; standalone: boolean; investigation_model: boolean; desktop_model?: string | null } | null;
+  offline_logs: { max_bytes: number; standalone: boolean; investigation_model: boolean; desktop_model?: string | null; network?: boolean } | null;
   workflow: string;
   providers: Record<"mock" | "openai", { configured: boolean; verified: boolean }>;
   transports: string[];

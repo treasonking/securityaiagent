@@ -8,6 +8,8 @@ import "./offline-logs.css";
 import Workspace from "./AssessmentHub";
 import ControlCenter from "./ControlCenter";
 import { restoreRuns } from "./workspace.js";
+import Network, { useNetworkTab } from "./network/Network";
+import { restoreTab } from "./network/net.js";
 
 type Analysis = {
   analysis_id: string; created_at: string; source: "normal" | "exercise" | "upload" | "linked" | "lab";
@@ -200,12 +202,28 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
   const [source, setSource] = useState<"integrated" | "findings">(()=>sessionStorage.getItem("ws-source")==="findings"?"findings":"integrated");
   useEffect(()=>{sessionStorage.setItem("ws-source",source);},[source]);
   const evaluation = ["overview","reports","export","settings"].includes(area) || (area === "chat" && source === "integrated");
+  const monitored = !!config.network;
+  const network = useNetworkTab(restoreTab(sessionStorage.getItem("net-tab")));
+  const [picked, pick] = useState<{ alert: string | null; question: string }>({ alert: null, question: "" });
   function navigate(next: Area) {
-    if (next === "chat") setSource(area==="incident"||area==="logs"?"findings":"integrated");
+    if (next === "chat") setSource(area==="incident"||area==="logs"&&(!monitored||network.tab==="log")?"findings":"integrated");
+    pick(prev => ({ ...prev, question: "" }));
     sessionStorage.setItem("ws-area",next);
     setArea(next);
     document.querySelector(".log-main")?.scrollTo(0, 0);
   }
+  // Links from other screens to "logs" mean the uploaded-log analysis, not the last monitoring tab.
+  function open(next: Area) {
+    if (next === "logs") network.go("log");
+    navigate(next);
+  }
+  function ask(alert: string | null, question = "") {
+    navigate("chat");
+    setSource("integrated");
+    pick({ alert, question });
+  }
+  const monitor = monitored ? { ...picked, clear: () => pick({ alert: null, question: "" }),
+    go: (...place: Parameters<typeof network.go>) => { navigate("logs"); network.go(...place); } } : undefined;
   const max = config.max_bytes / 1048576;
 
   function choose(next: Cursor | null) {
@@ -245,6 +263,33 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
     }
   }
 
+  const intake = <section className="log-import" aria-label="분석 입력">
+    <div className="log-file">
+      <input ref={input} type="file" accept=".jsonl" aria-label="JSONL 파일 선택" disabled={busy}
+        onChange={e => { setFile(e.target.files?.[0] ?? null); setError(""); }}/>
+      <button className="log-primary" disabled={!file || busy} onClick={() => file && void submit(file)}>파일 분석</button>
+    </div>
+    <div className="log-line">
+      <small>UTF-8 JSONL · 최대 {max} MiB · 비식별 자료만 사용하세요.</small>
+      <div className="log-samples"><span>샘플로 실행</span>
+        <button disabled={busy} onClick={() => void submit("exercise")}>혼합 샘플</button>
+        <button disabled={busy} onClick={() => void submit("normal")}>정상 샘플</button>
+        <button disabled={busy} onClick={() => void submit("linked")}>연관 분석 실습</button>
+      </div>
+    </div>
+  </section>;
+  const content = <>
+    {error && <p className="log-alert" role="alert">{error}</p>}
+    {busy ? <p role="status">로그를 분석하고 있습니다…</p> :
+      area==="code"||area==="regression" ? <ControlCenter key={area}/> : evaluation ? <Workspace key={area} cursor={cursor} runs={runs} setRuns={setRuns} range={range} setRange={setRange}
+        sample={()=>void submit("linked")} choose={choose} revision={revision} monitor={monitor}/> : cursor ? <Result cursor={cursor} choose={choose}/> :
+      <section className="log-empty"><span aria-hidden="true">01 — 03</span><h2>분석할 기록을 선택하세요</h2>
+        <p>혼합 샘플을 실행하면 세 가지 경보와 판정 보류의 근거를 살펴볼 수 있습니다.</p>
+        <div>파일 또는 샘플 선택　→　결과 확인　→　근거 ID 검토</div>
+        {area !== "logs" && <button onClick={() => open("logs")}>네트워크 로그 분석 열기</button>}
+      </section>}
+  </>;
+
   return <main className="log-shell">
     <aside className="log-rail">
       <div className="log-brand"><svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true">
@@ -263,6 +308,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
           history.data.items.map(row => <button key={row.analysis_id} disabled={busy}
             aria-pressed={cursor?.id === row.analysis_id} onClick={() => {
               if (["overview","settings","code","regression"].includes(area)) navigate("incident");
+              else if (area === "logs") network.go("log");
               choose(firstFinding(row));
             }}>
             <strong>{sources[row.source]} · {row.status === "invalid" ? "입력 오류" : "경보 " + row.summary.alerts}</strong>
@@ -277,8 +323,8 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
     </aside>
     <section className="log-main">
       <div className="log-wrap">
-        <ModelBar area={area} navigate={navigate}>
-        <header><p className="eyebrow">SECURITYLAB　 /　 {({code:"보안 구현 검토",regression:"보안 회귀 비교",overview:"보안 현황",reports:"보안 평가 결과",logs:"네트워크 로그 분석",incident:"침해사고 조사",chat:"AI 분석 대화",export:"평가 보고서",settings:"설정"})[area]}</p>
+        <ModelBar area={area} navigate={open}>
+        <header><p className="eyebrow">SECURITYLAB　 /　 {({code:"보안 구현 검토",regression:"보안 회귀 비교",overview:"보안 현황",reports:"보안 평가 결과",logs:monitored?"네트워크 분석":"네트워크 로그 분석",incident:"침해사고 조사",chat:"AI 분석 대화",export:"평가 보고서",settings:"설정"})[area]}</p>
           <h1>{areas[area]}</h1>
           {area === "chat" && <nav className="ai-source" aria-label="대화 근거 선택">
             <button aria-pressed={evaluation} onClick={() => setSource("integrated")}>통합 분석</button>
@@ -287,32 +333,10 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
           </nav>}
           {area === "incident" && <p>왼쪽 이력에서 분석을 고른 뒤 경보 또는 보류를 선택해 근거와 메모를 검토하세요.</p>}
           {area==="reports" && <p>저장된 증거를 다시 판정합니다. 새 검사를 실행하지 않습니다.</p>}
-          {area === "logs" && <>
+          {area === "logs" && (!monitored || network.tab === "log") && <>
           <p>방화벽 흐름과 인증 기록을 분석합니다. 서버의 임시 사본은 삭제하고 분석 결과와 근거 ID를 이력에 저장합니다.</p></>}</header>
-        {area === "logs" && <section className="log-import" aria-label="분석 입력">
-          <div className="log-file">
-            <input ref={input} type="file" accept=".jsonl" aria-label="JSONL 파일 선택" disabled={busy}
-              onChange={e => { setFile(e.target.files?.[0] ?? null); setError(""); }}/>
-            <button className="log-primary" disabled={!file || busy} onClick={() => file && void submit(file)}>파일 분석</button>
-          </div>
-          <div className="log-line">
-            <small>UTF-8 JSONL · 최대 {max} MiB · 비식별 자료만 사용하세요.</small>
-            <div className="log-samples"><span>샘플로 실행</span>
-              <button disabled={busy} onClick={() => void submit("exercise")}>혼합 샘플</button>
-              <button disabled={busy} onClick={() => void submit("normal")}>정상 샘플</button>
-              <button disabled={busy} onClick={() => void submit("linked")}>연관 분석 실습</button>
-            </div>
-          </div>
-        </section>}
-        {error && <p className="log-alert" role="alert">{error}</p>}
-        {busy ? <p role="status">로그를 분석하고 있습니다…</p> :
-          area==="code"||area==="regression" ? <ControlCenter key={area}/> : evaluation ? <Workspace key={area} cursor={cursor} runs={runs} setRuns={setRuns} range={range} setRange={setRange}
-            sample={()=>void submit("linked")} choose={choose} revision={revision}/> : cursor ? <Result cursor={cursor} choose={choose}/> :
-          <section className="log-empty"><span aria-hidden="true">01 — 03</span><h2>분석할 기록을 선택하세요</h2>
-            <p>혼합 샘플을 실행하면 세 가지 경보와 판정 보류의 근거를 살펴볼 수 있습니다.</p>
-            <div>파일 또는 샘플 선택　→　결과 확인　→　근거 ID 검토</div>
-            {area !== "logs" && <button onClick={() => navigate("logs")}>네트워크 로그 분석 열기</button>}
-          </section>}
+        {monitored && area === "logs" ? <Network tab={network.tab} focus={network.focus} go={network.go} ask={ask}
+          log={<>{intake}{content}</>}/> : <>{area === "logs" && intake}{content}</>}
         </ModelBar>
       </div>
     </section>

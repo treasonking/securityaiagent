@@ -9,7 +9,8 @@ type Observation = {
 };
 type Review = {id:string; files:number; lines:number; findings:Observation[]; unknown:string[]};
 type Check = {key:string; label:string; cases:number; previous:number; before:string; after:string; change:string};
-export type Step = {name:string;source?:string;scope?:string; origin?:"model"|"required"|"local"; status:string; summary:string; count:number; ms:number};
+export type Step = {name:string;source?:string;scope?:string; origin?:"model"|"required"|"local"; status:string; summary:string; count:number; ms:number;
+  refs?:{area:string;label:string;id:string|null}[]};
 export type Saved = {
   id:string; created_at?:string; method:string; status:string; steps:Step[];
   answer:null|{format:string; text:string; rows:string[][]; limitation:string; hypothesis?:string;missing?:string[];warnings?:string[]; selected:string[]};

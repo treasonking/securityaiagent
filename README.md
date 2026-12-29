@@ -1,5 +1,9 @@
 # SecurityLab AI v1
 
+## 네트워크 모니터링
+
+**Network Analysis**에서 이 PC의 송수신 상태, 장비 목록과 구성도, 지정한 로그의 경보를 본다. 다른 장비를 검사하지 않으며 사용자가 고른 파일과 폴더만 읽는다. [사용 방법과 경보 기준](docs/network_monitoring.md) · [검증 범위와 실제 측정](reports/network_monitoring_20261229/README.md)
+
 ## 실습 자료와 모델 비교
 
 **Security Assessments → 실습 자료 가져오기**에서 기존 실행 묶음과 정제 로그를 확인한 후 저장한다. 평가 A·B와 방어 로그를 선택해 교차 조회와 연결된 경보를 확인하고 **AI Assistant → 통합 분석**에서 질문한다. **Settings**에서 계정에 허용된 모델과 비교 기록을 확인한다. [사용 방법 및 Windows 업데이트](docs/intelligence_lab.md) · [검증 범위와 실제 측정](reports/intelligence_lab_20261229/README.md)

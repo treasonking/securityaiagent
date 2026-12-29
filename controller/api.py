@@ -51,6 +51,8 @@ class AppSettings:
     offline_import_token: str | None = None
     saved_results_only: bool = False
     offline_logs_only: bool = False
+    # Desktop only. The background collector starts and stops with the application.
+    monitor_network: bool = True
 
 
 class SessionRequest(BaseModel):
@@ -103,7 +105,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        yield
+        if network is not None and settings.monitor_network:
+            network.monitor.start()
+        try:
+            yield
+        finally:
+            if network is not None:
+                network.monitor.stop()
         await manager.shutdown()
         if workspace is not None:
             await workspace.shutdown()
@@ -215,7 +223,7 @@ def create_app(
         return {
             "workflow": "fixed-scenario-verifier-with-llm-candidate-generation",
             "offline_logs": None if settings.saved_results_only else {
-                "max_bytes": MAX_BYTES, "standalone": settings.offline_logs_only,
+                "max_bytes": MAX_BYTES, "standalone": settings.offline_logs_only, "network": network is not None,
                 "investigation_model": bool(investigation_model),
                 "desktop_model": desktop_model.name if settings.offline_logs_only and desktop_model else None,
             },
@@ -412,13 +420,20 @@ def create_app(
             raise HTTPException(status_code=404, detail="run not found")
         return {"events": repo.list_events(run_id)}
 
+    network = None
+    if settings.offline_logs_only and not settings.saved_results_only:
+        # Only the loopback desktop application may read local interfaces and operator-selected folders.
+        from controller.network.api import Network, attach_network
+        network = Network(repo)
+        attach_network(app, network, owner, write_owner)
+    app.state.network = network
     from controller.workspace_api import attach_workspace
     attach_workspace(app,workspace,owner,write_owner,saved_results_only=settings.saved_results_only)
     if not settings.saved_results_only:
         from controller.dialogue_api import attach_dialogues
         dialogues = attach_dialogues(app, repo, owner, write_owner, investigation_model,
                                      workspace.reports if workspace is not None else settings.reports_path,
-                                     settings.session_ttl_seconds)
+                                     settings.session_ttl_seconds, network=network)
         attach_log_analysis(app, repo, owner, write_owner, investigation_model,
                             investigations=dialogues.investigations)
     frontend_dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"

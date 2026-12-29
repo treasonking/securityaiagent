@@ -17,6 +17,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home() / ".securityai/offline-logs"
+# The desktop application's own port. Holding it proves that the installed copy is not running.
+GUARD = ("127.0.0.1", 8766)
 LINK = "SecurityLab - 오프라인 로그 분석.lnk"
 FILES = ["common", "config", "controller", "frontend", "offline_detection", "scripts", "target", "verifier",
          "worker", "reports/independent_api_validation_20261113", "reports/agent_live_20261228",
@@ -57,7 +59,7 @@ def updating(home):
     with socket.socket() as guard:
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             guard.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        guard.bind(("127.0.0.1", 8766))
+        guard.bind(GUARD)
         lock = home / "update.lock"
         with lock.open("x") as handle:
             handle.write(str(os.getpid()))

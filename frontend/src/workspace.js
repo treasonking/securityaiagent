@@ -2,11 +2,12 @@ export function filtered(rows, conditions) {
   return rows.filter(r => Object.entries(conditions).every(([field, value]) =>
     !value || (field === "date" ? r.started?.slice(0,10) : r[field]) === value));
 }
-export function selectionKey(runs, cursor, range) {
+export function selectionKey(runs, cursor, range, monitoring) {
   return {
     workspace: true, runs, analysis: cursor?.id ?? null,
     number: cursor?.section === "alerts" ? cursor.number : 1,
     start: range[0] || null, end: range[1] || null,
+    ...(monitoring ? { monitoring } : {}),
   };
 }
 export function restoreRuns(value) {

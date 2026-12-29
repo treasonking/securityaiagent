@@ -21,6 +21,8 @@ class Selection(BaseModel):
     number: int = Field(1, ge=1, le=1000000)
     start: str | None = Field(None, max_length=40)
     end: str | None = Field(None, max_length=40)
+    # A monitoring alert the operator opened in the UI.
+    monitoring: str | None = Field(None, pattern=r"^alr_[a-f0-9]{16}$")
 
 
 class Review(BaseModel):

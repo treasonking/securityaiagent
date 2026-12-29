@@ -39,7 +39,7 @@ class LocalServer(threading.Thread):
         try:
             import uvicorn
             from scripts.desktop_openai import load_model
-            from scripts.serve_offline_logs import HOST, PORT, offline_app
+            from scripts.serve_offline_logs import HOST, KEEP_ALIVE, PORT, offline_app
 
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
                 if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
@@ -53,7 +53,7 @@ class LocalServer(threading.Thread):
                     return
                 app = offline_app(self.directory, self.token, desktop_model=load_model(self.directory))
                 config = uvicorn.Config(app, host=HOST, port=PORT, log_config=None,
-                                        access_log=False, proxy_headers=False)
+                                        access_log=False, proxy_headers=False, timeout_keep_alive=KEEP_ALIVE)
                 self.server = uvicorn.Server(config)
                 if not self.stopping.is_set():
                     self.server.run(sockets=[sock])
@@ -167,7 +167,7 @@ def main():
                             state="normal" if action is stop else "disabled")
         button.pack(side="left", padx=(0, 6))
         buttons.append(button)
-    label(body, "창을 닫으면 서버가 종료됩니다. 분석 이력은 유지됩니다.", 9, muted).pack(
+    label(body, "창을 닫으면 모니터링과 서버가 종료됩니다. 기록과 읽은 위치는 유지됩니다.", 9, muted).pack(
         fill="x", pady=(14, 0))
     window.protocol("WM_DELETE_WINDOW", stop)
     window.deiconify()

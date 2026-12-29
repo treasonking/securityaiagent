@@ -11,13 +11,15 @@ from controller.log_investigation import DesktopModel
 
 HOST, PORT = "127.0.0.1", 8766
 ORIGIN = f"http://{HOST}:{PORT}"
+# Longer than the five-second refresh, so an idle connection is not closed just as it is reused.
+KEEP_ALIVE = 30
 
 
-def offline_app(directory: Path, token: str, *, desktop_model: DesktopModel | None = None):
+def offline_app(directory: Path, token: str, *, desktop_model: DesktopModel | None = None, port: int = PORT):
     return create_app(settings=AppSettings(
         database_path=directory / "history.sqlite3", reports_path=directory / "reports",
         session_secret=secrets.token_hex(32), access_token=token,
-        allowed_origins=frozenset({ORIGIN}), allowed_hosts=frozenset({HOST}),
+        allowed_origins=frozenset({f"http://{HOST}:{port}"}), allowed_hosts=frozenset({HOST}),
         allowed_clients=frozenset({HOST}), offline_logs_only=True,
     ), clients={}, desktop_model=desktop_model)
 
@@ -31,7 +33,8 @@ def main():
     directory = Path.home() / ".securityai" / "offline-logs"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     print(f"{ORIGIN}/ 에서 방금 입력한 키로 로그인하세요. 종료는 Ctrl+C입니다.", flush=True)
-    uvicorn.run(offline_app(directory, token), host=HOST, port=PORT, proxy_headers=False, access_log=False)
+    uvicorn.run(offline_app(directory, token), host=HOST, port=PORT, proxy_headers=False, access_log=False,
+                timeout_keep_alive=KEEP_ALIVE)
 
 
 if __name__ == "__main__":

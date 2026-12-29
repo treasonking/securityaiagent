@@ -9,11 +9,14 @@ from fastapi import HTTPException
 from controller import assessment_reader as reader, grounded_answer, integrated, security_controls
 from controller.code_review import PRIORITY
 from controller.log_investigation import validate_page
+from controller.network import tools as monitoring
 
 Tool = Literal["list_assessments", "get_assessment_detail", "get_assessment_evidence",
                "compare_assessments", "list_network_alerts", "get_alert_detail",
                "get_investigation_notes", "correlate_saved_observations",
-               "get_security_review_summary", "get_regression_results", "generate_report_draft"]
+               "get_security_review_summary", "get_regression_results", "generate_report_draft",
+               "get_local_network_summary", "list_managed_assets", "get_asset_observations", "get_traffic_summary",
+               "list_monitoring_alerts", "get_monitor_health", "compare_observation_periods"]
 NAMES = get_args(Tool)
 
 
@@ -22,6 +25,8 @@ class Result:
     count: int
     summary: str
     sufficient: bool = True
+    # Local UI links to the cited records. Never part of a model request.
+    refs: tuple = ()
 
 
 class Sources:
@@ -29,10 +34,20 @@ class Sources:
         self.repo, self.owner = service.investigations.repo, owner
         self.folder, self.scope, self.review = service.library(owner), selection, review
         self.items = None
+        self.network = monitoring.Reader(service.network, selection.monitoring) if service.network else None
+
+    @property
+    def available(self):
+        return [name for name in NAMES if self.network or name not in monitoring.NAMES]
 
     def read(self, name):
         if name not in NAMES:
             raise HTTPException(422, "UNKNOWN_TOOL")
+        if name in monitoring.NAMES:
+            if not self.network:
+                return Result(0, "이 실행 환경에서는 네트워크 모니터링을 사용하지 않습니다.", False)
+            count, summary, sufficient, refs = self.network.read(name)
+            return Result(count, summary, sufficient, tuple(refs))
         return getattr(self, name)()
 
     def selected(self):
@@ -127,9 +142,11 @@ class Sources:
                       all(i["state"] == "consistent" for i in view["items"]))
 
 
-def local_plan(text, scope, has_review, previous):
+def local_plan(text, scope, has_review, previous, network=False):
     """Offline only. Select complementary reads, then expand from actual data."""
-    picks = []
+    picks = monitoring.plan(text, bool(scope.monitoring)) if network else []
+    if picks:
+        return picks
     if re.search("방금|이어서|위 결과|다시", text):
         picks.extend(previous)
     if re.search("코드|프로젝트|개인정보|로그에|우선|구현|보안 정책|개발자", text):
