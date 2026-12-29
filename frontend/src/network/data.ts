@@ -8,7 +8,7 @@ export type Interface = {
   rx_errors: number | null; tx_errors: number | null; rx_drops: number | null; tx_drops: number | null; unavailable: string[];
 };
 export type Health = {
-  running: boolean; started_at: number; last_pass_at: number | null; interval: number; pass_ms: number; failures: number;
+  running: boolean; started_at: number; last_pass_at: number | null; interval: number; pass_ms: number; failures: number; unsaved_minutes: number;
   cpu_percent: number | null; memory_bytes: number | null;
   storage: { file_bytes: number; used_bytes: number; reusable_bytes: number; events: number };
 };

@@ -118,7 +118,8 @@ class Reader:
         lost = db.execute("SELECT count(*) FROM net_alerts WHERE type='data_gap' AND status='open'").fetchone()[0]
         text = (f"로그 출처 {len(rows)}개 · 수집 중 {states['running']}개, 일시정지 {states['paused']}개, 종료 {states['stopped']}개 · 새 기록이 없거나 읽지 못한 출처 {len(bad)}개"
                 + (" (" + ", ".join(KINDS[r["kind"]] for r in bad[:4]) + ")" if bad else "")
-                + f" · 제외한 행 {sum(r['excluded'] for r in rows):,}건 · 검토하지 않은 자료 누락 {lost}건 · 수집기 {'동작 중' if self.monitor.alive else '중지됨'}")
+                + f" · 제외한 행 {sum(r['excluded'] for r in rows):,}건 · 검토하지 않은 자료 누락 {lost}건 · 수집기 {'동작 중' if self.monitor.alive else '중지됨'}"
+                + (f" · 저장 또는 수집 오류가 {self.monitor.failures:,}회 연속 발생 중" if self.monitor.failures else ""))
         return len(rows), text, True, [ref("settings", f"{r['name']} · {r['error'] or '새 기록 없음'}", r["id"]) for r in bad[:8]] or [ref("settings", "모니터링 설정")]
 
     def compare_observation_periods(self, db, now):

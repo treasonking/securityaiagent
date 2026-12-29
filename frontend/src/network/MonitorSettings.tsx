@@ -124,7 +124,7 @@ export function MonitorSettings() {
     <AddSource kinds={data.kinds} added={reload}/>
     <Limits data={data} changed={reload}/>
     <section className="ws-card"><h2>수집기 상태</h2><dl><dt>상태</dt><dd>{h.running ? "동작 중" : "중지됨"} · {when(h.started_at)}부터</dd><dt>CPU / 메모리</dt><dd>{h.cpu_percent === null ? "측정 전" : h.cpu_percent + "%"} / {bytes(h.memory_bytes)} · 앱 서버 전체</dd>
-      <dt>최근 확인 소요</dt><dd>{h.pass_ms}ms · {h.interval}초 주기{h.failures > 0 && ` · 처리 오류 ${count(h.failures)}회`}</dd>
+      <dt>최근 확인 소요</dt><dd>{h.pass_ms}ms · {h.interval}초 주기{h.failures > 0 && ` · 처리 오류 ${count(h.failures)}회${h.unsaved_minutes ? `, 이 PC 트래픽 ${count(h.unsaved_minutes)}분 저장 대기` : ""}`}</dd>
       <dt>SQLite 사용량</dt><dd>{bytes(h.storage.file_bytes)} · 실제 사용 {bytes(h.storage.used_bytes)} · 재사용 가능 {bytes(h.storage.reusable_bytes)} · 이벤트 {count(h.storage.events)}건</dd></dl></section>
   </>;
 }

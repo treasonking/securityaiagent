@@ -1,17 +1,19 @@
 """Synthetic inventory and logs only. Real adapter counters are read once and never published."""
+from contextlib import contextmanager
 from datetime import UTC, datetime
 import json
 import os
 import secrets
 import sqlite3
 import sys
+import threading
 import time
 
 import pytest
 
 from controller.network import alerts, assets, collect, osinfo, parsers, tools, views
 from controller.network.api import Network
-from controller.network.monitor import Traffic
+from controller.network.monitor import Monitor, Traffic
 from controller.network.store import SCHEMA
 from controller.repository import Repository
 from scripts.serve_offline_logs import offline_app
@@ -108,6 +110,288 @@ def test_rates_gaps_and_unavailable_fields(net):
     data = traffic.snapshot()
     assert data["error"] == "액세스가 거부되었습니다" and data["interfaces"]
     assert len(traffic.points) <= traffic.points.maxlen
+
+
+# --- saving this PC's traffic. Every failure below is a real SQLite error in a temporary database.
+
+FIRST = "SELECT RAISE(ABORT, 'first') WHERE NEW.interface='a'"
+MIDDLE = "SELECT RAISE(ABORT, 'middle') WHERE NEW.interface='b'"
+# A deferred foreign key is only checked by COMMIT itself.
+COMMIT = "INSERT INTO probe VALUES ('missing')"
+FAULTS = pytest.mark.parametrize("fault", [FIRST, MIDDLE, COMMIT], ids=["first-insert", "middle-insert", "commit"])
+TOTALS = "SELECT interface,minute,rx,tx,errors,drops,seconds FROM net_traffic ORDER BY interface,minute"
+
+
+def break_saving(net, action):
+    with net.store.write() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS probe (id TEXT REFERENCES net_sources(id) DEFERRABLE INITIALLY DEFERRED)")
+        db.execute(f"CREATE TRIGGER fault BEFORE INSERT ON net_traffic BEGIN {action}; END")
+
+
+def repair_saving(net):
+    with net.store.write() as db:
+        db.execute("DROP TRIGGER fault")
+
+
+def counters(net):
+    """Three adapters whose counters grow by a known amount per second of the given clock."""
+    speeds = dict(a=100, b=10, c=1)
+    traffic = net.monitor.traffic
+    traffic.clock = 0
+    traffic.read = lambda: [interface(traffic.clock * speed, traffic.clock * speed * 2, id=key, name=key, rx_errors=traffic.clock)
+                            for key, speed in speeds.items()]
+    return traffic
+
+
+def advance(traffic, until):
+    while traffic.clock < until:
+        traffic.clock += 5
+        traffic.sample(NOW + traffic.clock, traffic.clock)
+
+
+def expected(*spans):
+    """`spans` are (minute index, measured seconds)."""
+    return [dict(interface=key, minute=NOW + 60 * index, rx=speed * span, tx=2 * speed * span, errors=span, drops=0, seconds=span)
+            for key, speed in dict(a=100, b=10, c=1).items() for index, span in spans]
+
+
+@FAULTS
+def test_failed_save_keeps_minutes_and_retry_stores_them_once(net, fault):
+    traffic = counters(net)
+    advance(traffic, 115)
+    break_saving(net, fault)
+    for _ in range(3):
+        with pytest.raises(sqlite3.IntegrityError):
+            traffic.flush(NOW + 120)
+        assert rows(net, TOTALS) == [] and len(traffic.minutes) == 6
+    repair_saving(net)
+    # The first reading at second 5 is only a baseline.
+    assert traffic.flush(NOW + 120) and rows(net, TOTALS) == expected((0, 50), (1, 60))
+    assert not traffic.minutes and not traffic.flush(NOW + 120) and rows(net, TOTALS) == expected((0, 50), (1, 60))
+
+
+@FAULTS
+def test_measurements_continue_through_repeated_failures(net, fault):
+    traffic = counters(net)
+    break_saving(net, fault)
+    for second in range(5, 305, 5):
+        advance(traffic, second)
+        if second >= 60:
+            with pytest.raises(sqlite3.IntegrityError):
+                traffic.flush(NOW + second)
+    repair_saving(net)
+    traffic.flush(NOW + 300)
+    assert rows(net, TOTALS) == expected((0, 50), (1, 60), (2, 60), (3, 60), (4, 60))
+    advance(traffic, 355)
+    traffic.flush(NOW + 360)
+    assert rows(net, TOTALS)[:6] == expected((0, 50), (1, 60), (2, 60), (3, 60), (4, 60), (5, 60))[:6]
+
+
+def test_unknown_commit_result_is_not_counted_twice(net, monkeypatch):
+    traffic = counters(net)
+    advance(traffic, 55)
+    write_real = net.store.write
+
+    @contextmanager
+    def reported_as_failed():
+        with write_real() as db:
+            yield db
+        raise sqlite3.OperationalError("disk I/O error")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(net.store, "write", reported_as_failed)
+        with pytest.raises(sqlite3.OperationalError):
+            traffic.flush(NOW + 60)
+    assert traffic.flush(NOW + 60) and rows(net, TOTALS) == expected((0, 50))
+
+
+def test_partial_minute_with_an_unknown_result_survives_an_ordinary_save(net, monkeypatch):
+    """Stopping writes the current minute too. If that result is unknown, a later save of older minutes must not forget it."""
+    traffic = counters(net)
+    advance(traffic, 85)
+    write_real = net.store.write
+
+    @contextmanager
+    def reported_as_failed():
+        with write_real() as db:
+            yield db
+        raise sqlite3.OperationalError("disk I/O error")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(net.store, "write", reported_as_failed)
+        with pytest.raises(sqlite3.OperationalError):
+            traffic.flush(NOW + 85, everything=True)
+    traffic.flush(NOW + 90)
+    advance(traffic, 115)
+    traffic.flush(NOW + 120)
+    assert rows(net, TOTALS) == expected((0, 50), (1, 60)) and not traffic.stored
+
+
+def test_samples_during_a_save_are_neither_lost_nor_repeated(net, monkeypatch):
+    traffic = counters(net)
+    advance(traffic, 30)
+    write_real = net.store.write
+
+    @contextmanager
+    def slow():
+        with write_real() as db:
+            yield db
+            advance(traffic, traffic.clock + 10)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(net.store, "write", slow)
+        traffic.flush(NOW + 30, everything=True)
+    assert rows(net, TOTALS) == expected((0, 25))
+    traffic.flush(NOW + 60)
+    assert rows(net, TOTALS) == expected((0, 35))
+
+
+def test_concurrent_sampling_and_failing_saves_match_the_counters(net):
+    traffic = counters(net)
+    write_real, turn = net.store.write, iter(range(10**6))
+
+    @contextmanager
+    def unreliable():
+        number = next(turn)
+        with write_real() as db:
+            yield db
+            if number % 3 == 0:
+                raise sqlite3.OperationalError("disk full")
+
+    net.store.write = unreliable
+    failures = []
+
+    def save():
+        while not finished.is_set():
+            try:
+                traffic.flush(NOW + traffic.clock, everything=True)
+            except sqlite3.OperationalError:
+                failures.append(1)
+            except Exception as exc:
+                failures.append(exc)
+
+    finished = threading.Event()
+    threads = [threading.Thread(target=save) for _ in range(2)]
+    [thread.start() for thread in threads]
+    for _ in range(100):
+        advance(traffic, traffic.clock + 30)
+        time.sleep(.003)
+    finished.set()
+    [thread.join(20) for thread in threads]
+    net.store.write = write_real
+    traffic.flush(NOW, everything=True)
+    assert set(failures) == {1}
+    assert rows(net, "SELECT interface,sum(rx) rx,sum(tx) tx,sum(errors) errors,sum(seconds) seconds FROM net_traffic GROUP BY 1") == [
+        dict(interface=key, rx=speed * 2995, tx=speed * 5990, errors=2995, seconds=2995) for key, speed in dict(a=100, b=10, c=1).items()]
+
+
+def test_last_save_when_stopping(net, monkeypatch, caplog):
+    monkeypatch.setattr("controller.network.monitor.RETRY", 0)
+    traffic = counters(net)
+    advance(traffic, 30)
+    write_real, calls = net.store.write, []
+
+    def busy():
+        calls.append(1)
+        if len(calls) < 3:
+            raise sqlite3.OperationalError("database is locked")
+        return write_real()
+
+    monkeypatch.setattr(net.store, "write", busy)
+    net.monitor.stop()
+    assert len(calls) == 3 and rows(net, TOTALS) == expected((0, 25)) and not caplog.records
+    # Another run of the application inside the same minute adds to the stored part.
+    again = Network(Repository(net.store.repo.path))
+    traffic = counters(again)
+    traffic.clock = 30
+    advance(traffic, 55)
+    again.monitor.stop()
+    assert rows(net, TOTALS) == expected((0, 45))
+
+
+def test_unsaved_last_minutes_are_reported_and_kept(net, monkeypatch, caplog):
+    monkeypatch.setattr("controller.network.monitor.RETRY", 0)
+    traffic = counters(net)
+    advance(traffic, 90)
+    break_saving(net, MIDDLE)
+    net.monitor.stop()
+    assert rows(net, TOTALS) == [] and "2 minute" in caplog.text
+    repair_saving(net)
+    net.monitor.stop()
+    assert rows(net, TOTALS) == expected((0, 50), (1, 35))
+
+
+def test_failing_traffic_save_does_not_stop_log_collection(net, logs):
+    traffic = counters(net)
+    advance(traffic, 55)
+    write(logs / "conn.log", flow("192.168.50.10", 1))
+    add(net, logs, "conn.log", "zeek")
+    break_saving(net, MIDDLE)
+    for second in (60, 65):
+        with pytest.raises(sqlite3.IntegrityError):
+            net.monitor.tick(NOW + second)
+    assert len(rows(net, "SELECT id FROM net_events")) == 1 and net.monitor.health()["unsaved_minutes"] == 1
+    net.monitor.failures = 2
+    assert "오류가 2회 연속" in str(tools.Reader(net).read("get_monitor_health"))
+    net.monitor.failures = 0
+    assert "오류가" not in str(tools.Reader(net).read("get_monitor_health"))
+    repair_saving(net)
+    net.monitor.tick(NOW + 70)
+    assert rows(net, TOTALS)[0] == expected((0, 50))[0] and net.monitor.health()["unsaved_minutes"] == 0
+
+
+def test_unavailable_database_ends_the_pass_early_and_recovers(net, logs):
+    """A real lock from another connection. Waiting once per step would delay the next reading."""
+    traffic = counters(net)
+    advance(traffic, 55)
+    write(logs / "conn.log", flow("192.168.50.10", 1))
+    for number in range(3):
+        add(net, logs, f"conn{number or ''}.log", "zeek", name=f"출처 {number}")
+    connect_real, waits = net.store.repo._connect, []
+
+    @contextmanager
+    def impatient():
+        with connect_real() as db:
+            db.execute("PRAGMA busy_timeout=20")
+            waits.append(1)
+            yield db
+
+    net.store.repo._connect = impatient
+    other = sqlite3.connect(net.store.repo.path, isolation_level=None)
+    try:
+        other.execute("BEGIN IMMEDIATE")
+        with pytest.raises(sqlite3.OperationalError) as error:
+            net.monitor.tick(NOW + 60)
+        assert error.value.sqlite_errorcode == sqlite3.SQLITE_BUSY and len(waits) == 1
+        assert net.monitor.usage and net.monitor.traffic.waiting == 1
+        other.execute("ROLLBACK")
+    finally:
+        other.close()
+    net.monitor.tick(NOW + 65)
+    assert rows(net, TOTALS)[0] == expected((0, 50))[0] and len(rows(net, "SELECT id FROM net_events")) == 1
+
+
+def test_clock_set_back_does_not_pause_measuring(net):
+    for now in (NOW, NOW + 5, NOW - 3600, NOW - 3595):
+        net.monitor.tick(now)
+    assert len(net.monitor.traffic.points) == 4
+
+
+def test_waking_the_collector_does_not_postpone_the_next_pass(net):
+    """Registering or resuming sources wakes it early. The regular rhythm must stay as it was."""
+    monitor, passes = Monitor(net.store, read=lambda: [], interval=.3), []
+    monitor.tick = lambda: passes.append(time.monotonic())
+    monitor.start()
+    try:
+        for _ in range(10):
+            time.sleep(.02)
+            monitor.wake.set()
+        time.sleep(1.5)
+        passes.append(time.monotonic())
+    finally:
+        monitor.stop()
+    # The end of the observation counts too, otherwise a long final wait would go unnoticed.
+    assert len(passes) >= 12 and max(b - a for a, b in zip(passes, passes[1:])) < .8
 
 
 # --- parsers ----------------------------------------------------------------

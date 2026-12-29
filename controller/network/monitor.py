@@ -1,6 +1,8 @@
 """One background thread: sample this PC, poll running sources, compare, and prune."""
 from collections import deque
 import logging
+from operator import add, sub
+import sqlite3
 import threading
 import time
 
@@ -10,7 +12,16 @@ from controller.network.collect import Collector
 INTERVAL = 5
 RING = 3600 // INTERVAL
 GAP = INTERVAL * 4
+# The last save when stopping: attempts, and seconds between them. SQLite itself waits for a lock each time.
+ATTEMPTS, RETRY = 3, 1
+# Errors of the database file itself. No other write in the same pass can succeed either.
+UNAVAILABLE = {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_IOERR,
+               sqlite3.SQLITE_FULL, sqlite3.SQLITE_CANTOPEN}
 log = logging.getLogger("securitylab.network")
+
+
+def unavailable(exc):
+    return (getattr(exc, "sqlite_errorcode", None) or 0) & 0xff in UNAVAILABLE
 
 
 class Traffic:
@@ -23,7 +34,12 @@ class Traffic:
         self.rows, self.error = [], None
         self.started = self.updated = None
         self.previous = {}
+        # Measured but not yet committed, guarded by `lock`.
         self.minutes = {}
+        # One save at a time. `stored` is what the database held for a row before the first attempt to write it,
+        # and `waiting` the number of minutes in a batch that has not been committed.
+        self.saving = threading.Lock()
+        self.stored, self.waiting = {}, 0
 
     def sample(self, now=None, tick=None):
         now, tick = now or time.time(), tick if tick is not None else time.monotonic()
@@ -36,7 +52,7 @@ class Traffic:
         main = {row["id"] for row in rows if row["status"] == "up" and row["gateways"]}
         previous, self.previous = self.previous, {}
         totals = dict(rx=0.0, tx=0.0)
-        measured = False
+        measured, added = False, []
         for row in rows:
             row["main"] = row["id"] in main
             row["rx_rate"] = row["tx_rate"] = None
@@ -58,11 +74,11 @@ class Traffic:
                 measured = True
             changes = [max(0, (row[a] or 0) - (old[1][a] or 0)) + max(0, (row[b] or 0) - (old[1][b] or 0))
                        for a, b in (("rx_errors", "tx_errors"), ("rx_drops", "tx_drops"))]
-            key = row["id"], int(now) // 60 * 60
-            item = self.minutes.setdefault(key, [row["name"], row["main"], 0, 0, 0, 0, 0.0])
-            for index, value in enumerate((rx, tx, *changes, elapsed), 2):
-                item[index] += value
+            added.append(((row["id"], int(now) // 60 * 60), row["name"], row["main"], (rx, tx, *changes, elapsed)))
         with self.lock:
+            for key, name, active, values in added:
+                item = self.minutes.setdefault(key, [name, active, 0, 0, 0, 0, 0.0])
+                item[2:] = map(add, item[2:], values)
             self.error = None
             self.started = self.started or now
             self.updated = now
@@ -70,18 +86,37 @@ class Traffic:
             self.points.append((now, totals["rx"], totals["tx"]) if measured else (now, None, None))
 
     def flush(self, now=None, *, everything=False):
-        """Write completed minutes. A partial current minute is written only when stopping."""
+        """Write completed minutes. A partial current minute is written only when stopping.
+
+        Rows leave memory only after the commit. A retry writes the same final values again instead of
+        adding to them, so even a commit whose result is unknown cannot count a minute twice.
+        """
         current = int(now or time.time()) // 60 * 60
-        done = [key for key in self.minutes if everything or key[1] < current]
-        if not done:
-            return False
-        with self.store.write() as db:
-            for key in done:
-                name, main, rx, tx, errors, drops, seconds = self.minutes.pop(key)
-                db.execute("""INSERT INTO net_traffic VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET
-                              rx=rx+excluded.rx, tx=tx+excluded.tx, errors=errors+excluded.errors,
-                              drops=drops+excluded.drops, seconds=seconds+excluded.seconds, main=excluded.main""",
-                           (*key, name, int(main), rx, tx, errors, drops, seconds))
+        with self.saving:
+            with self.lock:
+                batch = {key: tuple(item) for key, item in self.minutes.items() if everything or key[1] < current}
+            if not batch:
+                return False
+            self.waiting = len({minute for _, minute in batch})
+            with self.store.write() as db:
+                for key, (name, main, *values) in batch.items():
+                    if key not in self.stored:
+                        row = db.execute("SELECT rx,tx,errors,drops,seconds FROM net_traffic WHERE interface=? AND minute=?",
+                                         key).fetchone()
+                        self.stored[key] = tuple(row) if row else (0,) * 5
+                    db.execute("""INSERT INTO net_traffic VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET
+                                  rx=excluded.rx, tx=excluded.tx, errors=excluded.errors, drops=excluded.drops,
+                                  seconds=excluded.seconds, main=excluded.main""",
+                               (*key, name, int(main), *map(add, self.stored[key], values)))
+            with self.lock:
+                for key, (_, _, *values) in batch.items():
+                    del self.stored[key]
+                    rest = list(map(sub, self.minutes[key][2:], values))
+                    if any(rest):
+                        self.minutes[key][2:] = rest  # Measured while this save was running.
+                    else:
+                        del self.minutes[key]
+            self.waiting = 0
         return True
 
     def snapshot(self):
@@ -120,10 +155,16 @@ class Monitor:
         self.wake.set()
         if self.thread:
             self.thread.join(20)
-        try:
-            self.traffic.flush(everything=True)
-        except Exception:
-            log.warning("last traffic minute was not saved")
+        for attempt in range(ATTEMPTS):
+            try:
+                self.traffic.flush(everything=True)
+                return
+            except Exception as exc:
+                error = exc
+            if attempt < ATTEMPTS - 1:
+                time.sleep(RETRY)
+        # Still in memory, so another stop() of this object can save them. They are lost when the process ends.
+        log.warning("traffic of the last %d minute(s) was not saved: %s", self.traffic.waiting, type(error).__name__)
 
     @property
     def alive(self):
@@ -140,44 +181,54 @@ class Monitor:
                 # Keep collecting. Never log record content or paths.
                 self.failures += 1
                 log.warning("monitoring pass failed: %s", type(exc).__name__)
-            following = max(following + self.interval, time.monotonic())
-            # During catch-up, yield regularly instead of waiting a full interval.
-            delay = 0.2 if backlog else max(0.0, following - time.monotonic())
-            if backlog:
-                following = time.monotonic()
-            self.wake.wait(delay)
+            now = time.monotonic()
+            if now >= following:
+                following = max(following + self.interval, now)
+            # During catch-up, yield regularly instead of waiting a full interval. An early wake keeps the schedule.
+            self.wake.wait(0.2 if backlog else following - now)
             self.wake.clear()
 
     def tick(self, now=None):
         """One pass. Returns True while a source still has unread bytes beyond this pass."""
         begun = time.perf_counter()
         stamp = now or time.time()
-        if not self.traffic.points or stamp - self.traffic.points[-1][0] >= self.interval * 0.8:
+        # Distances, not differences: a clock that was set back must not pause any of these steps.
+        if not self.traffic.points or abs(stamp - self.traffic.points[-1][0]) >= self.interval * 0.8:
             self.traffic.sample(now)
-        if self.traffic.flush(now):
-            alerts.local_traffic(self.store, now)
-        backlog = False
-        with self.store.read() as db:
-            sources = [dict(row) for row in db.execute("SELECT * FROM net_sources WHERE state='running' ORDER BY created_at")]
         failure = None
-        for source in sources:
+
+        def attempt(step, *args, **kwargs):
+            """One failed step does not hold back the others, unless the database file itself is unavailable."""
+            nonlocal failure
+            if unavailable(failure):
+                return None
+            try:
+                return step(*args, **kwargs)
+            except Exception as exc:
+                failure = exc if failure is None or unavailable(exc) else failure
+
+        if attempt(self.traffic.flush, now):
+            attempt(alerts.local_traffic, self.store, now)
+        backlog = False
+        for source in attempt(self.running) or ():
             if self.stopping.is_set():
                 break
-            try:
-                backlog |= self.poll(source["id"], now)
-            except Exception as exc:
-                failure = failure or exc
-        if stamp - self.checked >= 30:
+            backlog |= bool(attempt(self.poll, source, now))
+        if abs(stamp - self.checked) >= 30:
             self.checked = stamp
-            alerts.check_state(self.store, now, since=int(self.started))
-        if stamp - self.pruned >= 3600:
+            attempt(alerts.check_state, self.store, now, since=int(self.started))
+        if abs(stamp - self.pruned) >= 3600:
             self.pruned = stamp
-            self.store.prune(now)
+            attempt(self.store.prune, now)
         self.usage.append((stamp, time.process_time(), osinfo.memory()))
         self.loop_ms = round((time.perf_counter() - begun) * 1000, 1)
         if failure:
             raise failure
         return backlog
+
+    def running(self):
+        with self.store.read() as db:
+            return [row[0] for row in db.execute("SELECT id FROM net_sources WHERE state='running' ORDER BY created_at")]
 
     def poll(self, source_id, now=None):
         """Re-read the state under the lock. A failed source never stops the others."""
@@ -210,5 +261,6 @@ class Monitor:
             # Share of the whole machine, as Task Manager shows it.
             cpu = round(100 * spent / elapsed / (os.cpu_count() or 1), 2) if elapsed > 0 else None
         return dict(running=self.alive, started_at=self.started, last_pass_at=usage[-1][0] if usage else None,
-                    interval=self.interval, pass_ms=self.loop_ms, failures=self.failures, cpu_percent=cpu,
+                    interval=self.interval, pass_ms=self.loop_ms, failures=self.failures,
+                    unsaved_minutes=self.traffic.waiting, cpu_percent=cpu,
                     memory_bytes=osinfo.memory(), storage=self.store.usage())

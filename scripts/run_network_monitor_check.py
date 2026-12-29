@@ -10,6 +10,7 @@ import os
 import platform
 import random
 import secrets
+import sqlite3
 import statistics
 import subprocess
 import sys
@@ -187,7 +188,7 @@ def settled(server, expected, seconds=120):
     return dict(expected=expected, stored=row["events"], excluded=row["excluded"], duplicates=row["duplicates"], missing=expected - found)
 
 
-def summary(samples, waits):
+def summary(samples, waits, passes=()):
     first, last = samples[0], samples[-1]
     seconds = last["at"] - first["at"]
     one = 100 * (last["cpu"] - first["cpu"]) / seconds
@@ -198,12 +199,51 @@ def summary(samples, waits):
                database_mb=round(last["db"] / 2**20, 2))
     if waits:
         out["overview_ms"] = dict(median=round(statistics.median(waits), 1), p95=round(sorted(waits)[int(len(waits) * .95)], 1), max=round(max(waits), 1))
+    if passes:
+        # One entry per finished collection pass, as the application itself reports it.
+        ends = sorted({p["last_pass_at"] for p in passes if p["last_pass_at"]})
+        gaps = [b - a for a, b in zip(ends, ends[1:])]
+        times = [p["pass_ms"] for p in passes]
+        out["collection"] = dict(pass_ms=dict(median=round(statistics.median(times), 1), max=round(max(times), 1)),
+                                 seconds_between_passes=dict(median=round(statistics.median(gaps), 2), max=round(max(gaps), 2)) if gaps else None,
+                                 thread_running=all(p["running"] for p in passes), failed_passes_seen=sum(p["failures"] > 0 for p in passes))
     return out
+
+
+def outage(server, logs, rate, seconds):
+    """Hold a real write lock on the application's database from here, across at least one minute boundary."""
+    path = server.data / "app" / "history.sqlite3"
+    lock = sqlite3.connect(path, isolation_level=None, timeout=30)
+    seen, waits = [], []
+    lock.execute("BEGIN IMMEDIATE")
+    begin = time.time()
+    try:
+        while time.time() - begin < seconds:
+            logs.tick(rate * 5)
+            time.sleep(5)
+            start = time.perf_counter()
+            seen.append(server.get("/overview")["health"])
+            waits.append((time.perf_counter() - start) * 1000)
+    finally:
+        lock.execute("ROLLBACK")
+        end = time.time()
+    # One more full minute, so the last locked minute is complete and saved.
+    time.sleep(75)
+    first, last = int(begin) // 60 * 60, int(end) // 60 * 60
+    saved = lock.execute("SELECT minute, max(seconds) FROM net_traffic WHERE minute BETWEEN ? AND ? GROUP BY minute ORDER BY minute",
+                         (first, last)).fetchall()
+    lock.close()
+    after = server.get("/overview")["health"]
+    return dict(locked_seconds=round(end - begin), failed_passes_seen=sum(h["failures"] > 0 for h in seen),
+                unsaved_minutes_peak=max(h["unsaved_minutes"] for h in seen), overview_ms_max=round(max(waits), 1),
+                thread_running=all(h["running"] for h in [*seen, after]), minutes_expected=(last - first) // 60 + 1,
+                measured_seconds_per_minute=[round(row[1], 1) for row in saved],
+                failures_after=after["failures"], unsaved_minutes_after=after["unsaved_minutes"])
 
 
 def observe(server, seconds, *, logs=None, rate=0, ui=False, marks=(), rotate=600):
     """Sample every five seconds on an absolute clock. `marks` are extra cumulative summaries, in minutes."""
-    samples, waits, found = [], [], {}
+    samples, waits, passes, found = [], [], [], {}
     begin, turned = time.monotonic(), time.monotonic()
     marks = sorted(marks)
     for step in range(int(seconds // 5) + 1):
@@ -211,7 +251,7 @@ def observe(server, seconds, *, logs=None, rate=0, ui=False, marks=(), rotate=60
         samples.append(dict(server.usage.read(), at=time.monotonic(), db=server.size()))
         if ui:
             start = time.perf_counter()
-            server.get("/overview")
+            passes.append(server.get("/overview")["health"])
             waits.append((time.perf_counter() - start) * 1000)
         if logs:
             logs.tick(rate * 5)
@@ -219,9 +259,9 @@ def observe(server, seconds, *, logs=None, rate=0, ui=False, marks=(), rotate=60
                 turned = time.monotonic()
                 logs.rotate()
         while marks and samples[-1]["at"] - begin >= marks[0] * 60:
-            found[f"{marks.pop(0)}m"] = summary(samples, waits)
+            found[f"{marks.pop(0)}m"] = summary(samples, waits, passes)
             print("측정", list(found)[-1], json.dumps(list(found.values())[-1]), flush=True)
-    return found or {"all": summary(samples, waits)}, len(waits)
+    return found or {"all": summary(samples, waits, passes)}, len(waits)
 
 
 def measure(args):
@@ -238,6 +278,7 @@ def measure(args):
             settled(server, before)
             marks = [m for m in (5, 30, 60) if m <= args.minutes] or [args.minutes]
             active, refreshes = observe(server, args.minutes * 60, logs=logs, rate=args.rate, ui=True, marks=marks)
+            broken = outage(server, logs, args.rate, args.outage) if args.outage else None
             logs.new_device()
             expected = before + logs.written
             steady = settled(server, expected)
@@ -258,11 +299,16 @@ def measure(args):
             data="Interface counters: this PC. Logs, devices and alerts: synthetic.",
             workload=dict(rows_per_second=args.rate, overview_every_seconds=5, overview_requests=refreshes, rotations=logs.rotated, history_rows=before, damaged_rows=logs.damaged),
             targets=dict(idle_cpu_percent_max=5, memory_mb_max=500, refresh_seconds=5),
-            idle_without_logs_or_ui=idle, collecting_with_ui=active, rows_after_run=steady, rows_after_abrupt_restart=restart,
+            idle_without_logs_or_ui=idle, collecting_with_ui=active, database_locked=broken, rows_after_run=steady, rows_after_abrupt_restart=restart,
             new_device_alerts=opened, final_events=health["storage"]["events"], collector_failures=health["failures"])
         worst = max([*idle.values(), *active.values()], key=lambda r: r["rss_peak_mb"])["rss_peak_mb"]
         report["met"] = dict(idle_cpu=next(iter(idle.values()))["cpu_percent_of_pc"] <= 5, memory=worst <= 500,
                              nothing_lost_or_repeated=not any((steady["missing"], steady["duplicates"], restart["missing"], restart["duplicates"])))
+        if broken:
+            minutes = broken["measured_seconds_per_minute"]
+            report["met"]["recovered_after_lock"] = bool(
+                broken["unsaved_minutes_peak"] and broken["thread_running"] and not broken["failures_after"] and not broken["unsaved_minutes_after"]
+                and len(minutes) == broken["minutes_expected"] and all(45 <= value <= 75 for value in minutes))
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -304,6 +350,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minutes", type=int, default=5, help="수집 측정 시간 (5, 30, 60분 지점의 누적값을 기록)")
     parser.add_argument("--idle", type=float, default=2, help="로그와 화면 없이 측정하는 시간(분)")
+    parser.add_argument("--outage", type=float, default=0, help="측정 뒤 DB를 실제로 잠가 저장을 막는 시간(초)")
     parser.add_argument("--rate", type=int, default=5, help="초당 합성 로그 행")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--directory", type=Path, help="임시 자료를 둘 폴더")
