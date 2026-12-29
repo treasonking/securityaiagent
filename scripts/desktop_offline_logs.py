@@ -85,6 +85,9 @@ def main():
     top = tk.Frame(window, bg=dark, padx=22, pady=14)
     top.pack(fill="x")
     label(top, "SecurityLab   /   오프라인 로그 분석", 12, "white", True).pack(fill="x")
+    version = ROOT / "release.sha"
+    if version.is_file():
+        label(top, "설치 버전 · " + version.read_text("ascii").strip()[:12], 9, "white").pack(fill="x")
     body = tk.Frame(window, bg="white", padx=22, pady=18)
     body.pack(fill="both", expand=True)
     status = label(body, "로컬 서버 시작 중…", 12, teal, True)

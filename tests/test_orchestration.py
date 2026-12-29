@@ -287,8 +287,20 @@ def test_combined_summary_distinguishes_missing_correlation(assistant, monkeypat
 
     monkeypatch.setattr("validation.dialogue_double.completion", partial)
     limited = run(c, sel, PROMPTS[9], "openai")
-    assert "연관 관측이 없습니다" in limited["answer"]["warnings"][0]
-    assert limited["answer"]["selected"] == ["get_assessment_detail"]
+    # The server now fetches the missing observation even when the planner stops.
+    assert limited["status"] == "done"
+    assert limited["steps"][-1]["origin"] == "required"
+    assert limited["answer"]["selected"] == ["correlate_saved_observations", "get_assessment_detail"]
+
+    def uncited(payload):
+        result = partial(payload)
+        if "facts" in payload:
+            result["basis"] = ["get_assessment_detail"]
+        return result
+
+    monkeypatch.setattr("validation.dialogue_double.completion", uncited)
+    held = run(c, sel, PROMPTS[9], "openai")
+    assert held["status"] == "held" and "인용 누락" in held["answer"]["text"]
     monkeypatch.setattr("validation.dialogue_double.completion", scripted)
     combined = run(c, sel, PROMPTS[9], "openai")
     assert "correlate_saved_observations" in combined["answer"]["selected"]

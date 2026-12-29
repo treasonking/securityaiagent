@@ -47,6 +47,8 @@ WORKSPACE_INSTRUCTIONS = """저장된 보안 실습 관측을 한국어로 설�
 표식이 응답에 없었다는 사실을 접근 거부의 원인으로 설명하지 않는다.
 실제 이용자 피해, 정책 변경의 원인, 배포 여부를 추측하지 않는다. 운영 전체로 일반화하지 않는다.
 안전, 견고함, 완전한 보호를 단정하지 않는다. 확인한 차단만 설명한다.
+종합 평가에서는 평가와 방어 로그를 각각 근거로 인용한다. 자료가 충분하지 않으면 그 부분을 한계에 쓴다.
+판정명은 선택한 조회의 상태이며 안전성, 원인 또는 자격 증명에 대한 결론이 아니다. 표식은 자료 구분용이다.
 영어 판정명과 숫자(한글로 쓴 횟수 포함)는 본문에 직접 쓰지 않는다. 화면에서 검증된 수치와 근거를 따로 표시한다.
 본문은 한국어로 짧게 작성한다. 평가 구분은 반드시 '평가 A', '평가 B'로 쓴다. 순서 숫자를 쓰지 않는다. 질문이 전문가용이면 기술적으로 답한다.
 basis에는 답변 근거로 사용한 facts 키를 정확히 넣고, references에는 입력 references를 순서대로 전부 복사한다.
@@ -264,11 +266,20 @@ async def explain(model, question, facts, turns):
         raise HTTPException(502, "UNVERIFIED_ANSWER") from None
     # Passing the schema and citation checks does not prove a free-text inference.
     prose = " ".join([result["text"], *(cell for row in result["rows"] for cell in row)])
+    from controller.analysis_scope import conflicts
+    if conflicts(prose, {key: facts[key] for key in result["selected"]}):
+        raise HTTPException(502, "UNVERIFIED_ANSWER")
     warnings = []
     if re.search(r"안전(?:했|하다고|한 |합|하다|해|하다며)|견고(?:하|한|해|했)", prose):
         warnings.append("차단 관측은 해당 조회에 한정됩니다. 시스템 전체의 안전성을 확인하지 않았습니다.")
     if re.search(r"증명.{0,10}(요구|필요|제시|없으면|인증 수단)|인증 (메커니즘|확립)", prose):
         warnings.append("합성 증명은 응답을 대조하는 표식입니다. 인증 방식과 차단 원인은 확인하지 않았습니다.")
+    if re.search(r"내부.{0,12}(?:구현|검사|처리).{0,8}(?:했다|합니다|때문)|정책 변경으로|원인은.{0,20}입니다", prose):
+        warnings.append("내부 구현과 변경 원인은 저장 관측만으로 확인할 수 없습니다.")
+    if warnings:
+        # Keep a suspect explanation out of the factual narrative and future model context.
+        result["hypothesis"] = prose
+        result.update(format="prose", text="관측 범위를 넘는 해석을 분리했습니다.", rows=[])
     return dict(result, model=getattr(model, "name", model), context_pairs=len(payload["history"]),
                 warnings=warnings)
 

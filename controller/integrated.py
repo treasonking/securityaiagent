@@ -74,6 +74,11 @@ def build(repo, owner, reports, selection):
             obs = observations.correlate(repo, owner, selection.analysis, items[0], start, end)
         except (ValueError, OverflowError, KeyError):
             raise HTTPException(422, "INVALID_OBSERVATION_RANGE") from None
+    for item in items:
+        item["control"] = {"VULNERABLE": "CONTROL_FAILED",
+                           "BLOCKED_BY_ACCESS_CONTROL": "CONTROL_BLOCKED"}.get(item["verdict"], "INCONCLUSIVE")
+    obs["telemetry"] = {"ALERT": "ALERT_OBSERVED", "OBSERVED": "NO_MATCHING_ALERT"}.get(
+        obs["status"], "INSUFFICIENT_TELEMETRY")
     return dict(items=items, comparison=comp, observation=obs, analysis=analysis, alert=alert, notes=notes)
 
 
@@ -86,16 +91,16 @@ def preview(view):
 def attach(router, service, owner, write_owner):
     @router.get("/overview")
     def summary(user: str = Depends(owner)):
-        return overview(service.investigations.repo, user, service.reports)
+        return overview(service.investigations.repo, user, service.library(user))
 
     @router.post("/review")
     def review(selection: Selection, user: str = Depends(write_owner)):
-        view = build(service.investigations.repo, user, service.reports, selection)
+        view = build(service.investigations.repo, user, service.library(user), selection)
         return dict(**view, preview=preview(view) if view["items"] else None)
 
     @router.post("/download")
     def download(request: Review, user: str = Depends(write_owner)):
-        view = build(service.investigations.repo, user, service.reports, request.selection)
+        view = build(service.investigations.repo, user, service.library(user), request.selection)
         checked = preview(view)
         if checked["digest"] != request.digest:
             raise HTTPException(409, "REPORT_CHANGED")

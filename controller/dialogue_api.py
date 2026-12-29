@@ -12,7 +12,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from controller import integrated, orchestrator
+from controller import integrated, orchestrator, model_catalog
+from controller.log_investigation import DesktopModel
 from controller import assessment_reader as evaluations
 from controller import grounded_answer as llm
 from controller.log_investigation import (
@@ -37,6 +38,7 @@ class ReportScope(Strict):
 
 class Choice(Strict):
     method: Mode
+    model: str | None = Field(default=None, max_length=60)
 
 
 class Command(Strict):
@@ -62,6 +64,8 @@ class Thread:
 class Login:
     expires: float
     method: Mode = "records"
+    chosen: str | None = None
+    available: list[str] | None = None
     workspace: orchestrator.Workspace = field(default_factory=orchestrator.Workspace)
     threads: OrderedDict = field(default_factory=OrderedDict)
 
@@ -92,25 +96,48 @@ class Dialogues:
         self.sessions.move_to_end(key)
         return self.sessions[key]
 
-    def mode(self, state):
+    def enabled(self, state):
         model = self.investigations.model_id
-        return {"method": state.method, "model": getattr(model, "name", model)}
+        if state.available is not None:
+            return state.available
+        if not model or getattr(model, "discovery_required", False):
+            return []
+        return [getattr(model, "name", model)]
+
+    def selected(self, state):
+        model = self.investigations.model_id
+        enabled = self.enabled(state)
+        if not enabled:
+            return None
+        name = state.chosen or enabled[0]
+        if name not in enabled:
+            raise HTTPException(403, "OPENAI_CONFIGURATION")
+        return DesktopModel(name, model.read_key) if isinstance(model, DesktopModel) else name
+
+    def mode(self, state):
+        model = self.selected(state)
+        return dict(method=state.method, model=getattr(model, "name", model),
+                    configured=model_catalog.configured(self.investigations.model_id),
+                    available=self.enabled(state), can_check=bool(self.investigations.model_id),
+                    checked=state.available is not None)
+
+    def library(self, owner):
+        return evaluations.Library(self.reports, self.investigations.repo, owner)
 
     def read(self, owner, scope):
         if isinstance(scope, integrated.Selection):
-            return integrated.context(self.investigations.repo, owner, self.reports, scope)
+            return integrated.context(self.investigations.repo, owner, self.library(owner), scope)
         if isinstance(scope, ReportScope):
             if len(set(scope.runs)) != len(scope.runs):
                 raise HTTPException(422, "DUPLICATE_RUN")
-            return evaluations.selection(self.reports, scope.runs)
+            return evaluations.selection(self.library(owner), scope.runs)
         row = self.investigations.repo.log_finding(
             owner, scope.analysis_id, scope.section, scope.number, scope.page)
         validate_page(row)
         guidance(row, scope.section == "deferred")
         return row
 
-    async def respond(self, owner, scope, source, prompt, turns):
-        model = self.investigations.model_id
+    async def respond(self, owner, scope, source, prompt, turns, model):
         if isinstance(scope, integrated.Selection):
             return await integrated.respond(model, prompt, source, turns)
         cloud = prompt.method == "openai"
@@ -170,7 +197,7 @@ class Dialogues:
                 raise HTTPException(409, "DIALOGUE_CHANGED")
             thread.busy = True
             try:
-                result = await self.respond(owner, cmd.scope, source, cmd.prompt, thread.turns)
+                result = await self.respond(owner, cmd.scope, source, cmd.prompt, thread.turns, self.selected(state))
                 refreshed = await asyncio.to_thread(self.read, owner, cmd.scope)
                 if (stamp(refreshed) != fingerprint or state.threads.get(key) is not thread
                         or self.sessions.get(stamp(token)) is not state):
@@ -201,22 +228,41 @@ def attach_dialogues(app, repo, owner, write_owner, model, reports, ttl):
 
     @router.post("/mode")
     async def choose(request: Request, choice: Choice, user: str = Depends(write_owner)):
-        if choice.method == "openai" and not model:
-            raise HTTPException(403, "OPENAI_CONFIGURATION")
         state = service.session(request.cookies["sl_session"])
-        if state.method != choice.method:
+        chosen = choice.model or service.mode(state)["model"]
+        if (choice.method == "openai" or choice.model) and chosen not in service.enabled(state):
+            raise HTTPException(403, "OPENAI_CONFIGURATION")
+        if state.method != choice.method or chosen != state.chosen:
             state.workspace.close()
-        state.method = choice.method
+        if chosen != state.chosen:
+            state.workspace.jobs.clear()
+            state.threads.clear()
+        state.chosen, state.method = chosen, choice.method
+        return service.mode(state)
+
+    @router.post("/models/check")
+    async def check_models(request: Request, user: str = Depends(write_owner)):
+        state = service.session(request.cookies["sl_session"])
+        names = await model_catalog.available(model, model_catalog.configured(model))
+        state.available = names
+        if state.chosen not in names:
+            state.workspace.close()
+            state.workspace.jobs.clear()
+            state.threads.clear()
+            state.method = "records"
+            state.chosen = None
         return service.mode(state)
 
     @router.get("/evaluations")
     def catalogue(user: str = Depends(owner)):
-        return evaluations.catalogue(service.reports)
+        return evaluations.catalogue(service.library(user))
 
     @router.post("/dialogue")
     async def dialogue(request: Request, cmd: Command, user: str = Depends(write_owner)):
         return await service.execute(user, request.cookies["sl_session"], cmd)
 
+    from controller import lab_import
+    lab_import.attach(router, service, owner, write_owner)
     integrated.attach(router, service, owner, write_owner)
     orchestrator.attach(router, service, owner, write_owner)
     app.include_router(router)

@@ -9,6 +9,7 @@ import time
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from controller.analysis_scope import provenance, requirements
 from controller import code_review, grounded_answer as llm, integrated, security_controls
 from controller.agent_tools import NAMES, Tool, Sources, local_plan, expand
 from controller.log_investigation import Question, run_structured, usage_meter
@@ -77,11 +78,14 @@ class Job:
     task: asyncio.Task | None = None
     context: dict = field(default_factory=dict)
     saved: bool = False
+    required: list = field(default_factory=list)
+    timings: dict = field(default_factory=dict)
 
     def public(self):
         return dict(id=self.id, question=self.prompt.question, method=self.prompt.method,
                     status=self.status, plans=self.plans, steps=self.steps, usage=self.usage,
-                    answer=self.answer, error=self.error, saved=self.saved)
+                    answer=self.answer, error=self.error, saved=self.saved,
+                    required=self.required, timings=self.timings)
 
     def cancel(self):
         if self.status in ("planning", "reading", "writing"):
@@ -95,10 +99,13 @@ class Job:
     async def measured(self, call):
         usage = dict(requests=0)
         token = usage_meter.set(usage)
+        started = time.perf_counter()
         try:
             return await asyncio.wait_for(call, 38)
         finally:
             usage_meter.reset(token)
+            self.timings[self.status] = round(self.timings.get(self.status, 0) +
+                                              (time.perf_counter() - started) * 1000, 1)
             for key in self.usage:
                 self.usage[key] += usage.get(key) or 0
 
@@ -139,8 +146,29 @@ class Job:
             question = llm.sanitize(question, ids)
             question = re.sub(r"\S*[/\\]\S*|[\w.-]+\.(?:py|js|ts|json|ya?ml)\b", "[비식별]", question)
         facts, results = {}, {}
+        self.required = requirements(question, s)
         previous = [step["name"] for step in history[-1].steps] if history else []
         review_pending = False
+        async def read(names, origin):
+            self.plans.append(names)
+            self.status = "reading"
+            for name in names:
+                source, scope = provenance(name, s)
+                step = dict(name=name, origin=origin, status="reading", count=0, ms=0, summary="",
+                            source=source, scope=scope)
+                self.steps.append(step)
+                start = time.perf_counter()
+                try:
+                    result = await asyncio.to_thread(sources.read, name)
+                except Exception:
+                    step["status"] = "failed"
+                    raise
+                finally:
+                    step["ms"] = round((time.perf_counter() - start) * 1000, 1)
+                results[name] = result
+                facts[name] = ("" if result.sufficient else "판정 보류 · ") + result.summary
+                step.update(status="done" if result.sufficient else "held", count=result.count, summary=facts[name])
+
         for index in range(ROUNDS):
             self.status = "planning"
             origin = "model" if external else "local"
@@ -173,25 +201,19 @@ class Job:
             if (len(results) + len(names) > MAX_READS or len(names) != len(set(names))
                     or any(name in results for name in names)):
                 raise HTTPException(422, "PLAN_LIMIT_OR_REPEAT")
-            self.plans.append(names)
-            self.status = "reading"
-            for name in names:
-                step = dict(name=name, origin=origin, status="reading", count=0, ms=0, summary="")
-                self.steps.append(step)
-                start = time.perf_counter()
-                try:
-                    result = await asyncio.to_thread(sources.read, name)
-                finally:
-                    step["ms"] = round((time.perf_counter() - start) * 1000, 1)
-                results[name] = result
-                facts[name] = ("" if result.sufficient else "판정 보류 · ") + result.summary
-                step.update(status="done" if result.sufficient else "held", count=result.count, summary=facts[name])
+            await read(names, origin)
             if external and (not review_pending or not all(r.sufficient for r in results.values())):
                 review_pending = False
                 break
             if len(results) == MAX_READS:
                 break
 
+        missing = [name for name in self.required if name not in results]
+        if missing and len(results) + len(missing) <= MAX_READS:
+            await read(missing, "required")
+        elif missing:
+            review_pending = True
+        self.timings["reading"] = round(sum(step["ms"] for step in self.steps), 1)
         self.status = "writing"
         held = not facts or not all(r.sufficient for r in results.values())
         if review_pending:
@@ -206,9 +228,12 @@ class Job:
             cited = set(answer["selected"])
             if "compare_assessments" in results and not {"compare_assessments", "get_assessment_evidence"} <= cited:
                 raise HTTPException(502, "UNVERIFIED_ANSWER")
-            if (s.analysis and s.runs and "correlate_saved_observations" not in cited
-                    and re.search(r"전체\s*분석|종합|통합\s*분석", question)):
-                answer["warnings"].append("이 요약의 근거에는 선택한 평가와 방어 로그의 연관 관측이 없습니다.")
+            if set(self.required) - cited:
+                held = True
+                answer = dict(format="prose", text="필수 자료 인용 누락 · 해석을 보류합니다.",
+                              warnings=["필수 자료의 근거가 없습니다."], limitation=limitation,
+                              rows=[], selected=list(facts))
+        answer["missing"] = [name for name in self.required if name not in results or not results[name].sufficient]
         # Revalidate the selected evidence, not a second tool dispatch or a second model call.
         if sources.items is not None:
             check = await asyncio.to_thread(integrated.reader.selection, sources.folder, s.runs)
@@ -294,7 +319,7 @@ def attach(router, service, owner, write_owner):
         workspace.jobs[job.id] = job
         if len(workspace.jobs) > 24:
             workspace.jobs.popitem(last=False)
-        job.task = asyncio.create_task(job.run(sources, service.investigations.model_id, prior))
+        job.task = asyncio.create_task(job.run(sources, service.selected(state), prior))
         return job.public()
 
     @router.get("/agent/jobs/{key}")

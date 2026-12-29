@@ -1,5 +1,6 @@
 """Read only operator-resource-v1 results. No jobs, adapters, network or new DB."""
 from pathlib import Path
+from dataclasses import dataclass
 import re
 from datetime import datetime, UTC
 from hashlib import sha256
@@ -33,9 +34,25 @@ LIMITS = {
 }
 
 
+@dataclass(frozen=True)
+class Library:
+    folder: Path
+    repo: object
+    owner: str
+
+    def imported(self, *, ids=None):
+        if ids == []:
+            return {}
+        sql = "SELECT resource, projection FROM lab_imports WHERE owner_id=? AND projection IS NOT NULL"
+        if ids:
+            sql += " AND resource IN (" + ",".join("?" for _ in ids) + ")"
+        with self.repo._connect() as db:
+            return {r[0]: json.loads(r[1]) for r in db.execute(sql, (self.owner, *(ids or [])))}
+
+
 def sources(local):
     """Only server-owned directories. Never join a client-supplied string to a path."""
-    local = Path(local)
+    local = local.folder if isinstance(local, Library) else Path(local)
     found = {}
     if local.is_dir() and not local.is_symlink() and not local.is_junction():
         for path in sorted(local.iterdir()):
@@ -77,7 +94,7 @@ def metadata(report, policy, rows, criteria):
                 original=report["verdict"] if report["verdict"] in EXPLANATIONS else "INCONCLUSIVE")
 
 
-def legacy(root, label, run, report):
+def legacy(root, label, run, report, files=None):
     from common.schemas import Evidence, RunReport
     from verifier.core import verify_access_control
     from verifier.http import verify_http_access_control
@@ -87,7 +104,7 @@ def legacy(root, label, run, report):
         raise ValueError("invalid legacy evidence")
     if old.scenario_id not in ("access-control", "access-control-http") or old.target_id != "lab-web":
         raise ValueError("unsupported")
-    rows = [Evidence.model_validate(e) for e in read_json(root, run, "evidence.json")]
+    rows = [Evidence.model_validate(e) for e in (files["evidence"] if files else read_json(root, run, "evidence.json"))]
     if any(e.run_id != run or not re.fullmatch(r"(?:ev_)?[a-f0-9]{32,64}", e.evidence_id) for e in rows):
         raise ValueError("run")
     http = old.scenario_id == "access-control-http"
@@ -114,7 +131,7 @@ def environment(root, run, policy, report):
     # ports or accept changed snapshots for a controller-owned run.
     data = policy.model_dump(mode="json")
     data.pop("proof_commitments")
-    if root.parent.parent == ARCHIVE:
+    if root is not None and root.parent.parent == ARCHIVE:
         case = next((item for item in read_json(ARCHIVE, "matrix.json")["cases"]
                      if item.get("run_id") == run and item.get("path") == root.parent.name), None)
         if (not case or case["worker_snapshot_at_run"] != policy.scope_policy.snapshot_sha256
@@ -128,20 +145,20 @@ def environment(root, run, policy, report):
     return sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def read_result(root, label, run):
-    report = read_json(root, run, "report.json")
+def read_result(root, label, run, files=None):
+    report = files["report"] if files else read_json(root, run, "report.json")
     if (not isinstance(report, dict) or report.get("run_id") != run
             or report.get("status") not in FINAL):
         raise ValueError("unsupported result")
     if report.get("schema_version") != "operator-report-v1":
-        return legacy(root, label, run, report)
-    policy = ResourcePolicy.model_validate(read_json(root, run, "verification_contract.json"))
+        return legacy(root, label, run, report, files)
+    policy = ResourcePolicy.model_validate(files["contract"] if files else read_json(root, run, "verification_contract.json"))
     if (report.get("target_id") != policy.target_id or report.get("scenario_id") != policy.scenario_id
             or report.get("provider_mode") not in ("mock", "openai")
             or report.get("tool_transport") not in ("function", "mcp")
             or report.get("verification_basis") != "operator_http_observation"):
         raise ValueError("report metadata")
-    rows = [ResourceEvidence.model_validate(e) for e in read_json(root, run, "evidence.json")]
+    rows = [ResourceEvidence.model_validate(e) for e in (files["evidence"] if files else read_json(root, run, "evidence.json"))]
     conclusion = report_conclusion(replay_loaded(report, policy, rows))
     verdict = conclusion["verdict"]
     # Only a replay-confirmed observation gets the cross-account label.
@@ -159,7 +176,8 @@ def read_result(root, label, run):
 
 def catalogue(local):
     items = []
-    for run, (root, label) in sources(local).items():
+    available = sources(local)
+    for run, (root, label) in available.items():
         try:
             item = read_result(root, label, run)
             item.pop("evidence")
@@ -167,13 +185,19 @@ def catalogue(local):
             item = dict(run=run, label=label, state="unavailable", verdict="INCONCLUSIVE",
                         detail="저장 자료를 읽거나 검증할 수 없습니다.")
         items.append(item)
+    if isinstance(local, Library):
+        for run, item in local.imported().items():
+            if run not in available:
+                item.pop("evidence")
+                items.append(item)
     return items
 
 
 def selection(local, runs):
     available = sources(local)
     try:
-        return [read_result(*available[run], run) for run in runs]
+        imports = local.imported(ids=runs) if isinstance(local, Library) else {}
+        return [read_result(*available[run], run) if run in available else imports[run] for run in runs]
     except (ValueError, AttributeError, KeyError, TypeError, OSError):
         raise HTTPException(409, "SAVED_INPUT_UNREADABLE") from None
 

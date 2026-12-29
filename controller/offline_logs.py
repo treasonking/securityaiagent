@@ -50,14 +50,17 @@ def findings(report):
             yield section, number, details, row["event_ids"]
 
 
-def analyze(repo: Repository, owner: str, path: Path, source: str):
+def analyze(repo: Repository, owner: str, path: Path, source: str, *, transaction=None):
     with open_report(path, ROOT / "rules.json") as report:
         result = {
             "source": source, "summary": report.summary,
             "status": "completed" if report.summary["accepted"] else "invalid",
             "errors": list(islice(report.rows("errors"), 10)),
         }
-        return repo.save_log_analysis(owner, dict(result, indexed=True), findings(report), PREVIEW, index(path))
+        data = owner, dict(result, indexed=True), findings(report), PREVIEW, index(path)
+        if transaction is not None:
+            return repo.insert_log(transaction, *data)
+        return repo.save_log_analysis(*data)
 
 
 async def receive(request: Request, path: Path):
@@ -136,6 +139,9 @@ def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None
     @router.post("/{analysis_id}/{section}/{number}/ask")
     async def ask(analysis_id: AnalysisId, section: Section, number: Number,
                   question: Question, user: str = Depends(write_owner)):
+        if question.method == "openai" and getattr(model_id, "discovery_required", False):
+            # Desktop accounts must use the session-bound /assistant/dialogue route.
+            raise HTTPException(403, "USE_ASSISTANT_SESSION")
         return await investigations.ask(user, (analysis_id, section, number), question)
 
     @router.post("/{analysis_id}/{section}/{number}/notes")

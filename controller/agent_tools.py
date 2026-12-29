@@ -27,7 +27,7 @@ class Result:
 class Sources:
     def __init__(self, service, owner, selection, review):
         self.repo, self.owner = service.investigations.repo, owner
-        self.folder, self.scope, self.review = service.reports, selection, review
+        self.folder, self.scope, self.review = service.library(owner), selection, review
         self.items = None
 
     def read(self, name):

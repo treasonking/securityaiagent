@@ -25,3 +25,12 @@
 .log-rail .ai-nav{flex-shrink:0}
 @media(max-width:760px){.review-files{grid-template-columns:minmax(0,1fr)}.agent-scope small{margin:0}.review-table table{min-width:540px}}
 .agent-warning{border-left:3px solid #bb711e;background:#fff5e1;color:#693a0d;padding:8px 12px}
+
+.lab-inbox summary{font-weight:700;cursor:pointer;color:#175b50}
+.lab-files,.lab-times,.lab-options{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.lab-files label{flex:1;min-width:190px}
+.lab-files input,.ws-home input[type=file]{display:block;margin-top:6px;font:13px system-ui;max-width:100%}
+.lab-trial{margin:16px 0;padding:14px;background:#f3f8f6;border-left:3px solid #217661;border-radius:5px}
+.lab-trial dl{font-size:14px}.lab-trial dl div{display:flex;justify-content:space-between}
+.lab-options button[aria-pressed=true]{background:#125646;color:white}
+.lab-inbox .ws-scroll{overflow-wrap:anywhere}

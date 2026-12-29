@@ -80,7 +80,8 @@ def load_model(directory: Path) -> DesktopModel | None:
         name = profile.get("OPENAI_MODEL")
         if not isinstance(name, str) or not MODEL.fullmatch(name):
             return None
-        return DesktopModel(name, lambda: _read_key(path, name))
+        from controller.model_catalog import candidates
+        return DesktopModel(name, lambda: _read_key(path, name), candidates(directory), True)
     except (OSError, ValueError):
         return None
 

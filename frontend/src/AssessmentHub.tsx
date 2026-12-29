@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { investigationRequest, writeHeaders } from "./api";
 import { type Evaluation, useAssistant } from "./Assistant";
+import LabImport from "./LabImport";
+import ModelStudy from "./ModelStudy";
 import AgentPanel from "./AgentPanel";
 import { filtered, selectionKey, type Selection } from "./workspace.js";
 import { selection, type Cursor } from "./log-selection.js";
 import "./workspace.css";
 
 type Row = Evaluation & {
+  control?:string;
   target:string; scenario:string; started:string; finished:string; provider:string; transport:string;
   policy:string|null; revision:number|null; snapshot:string|null; criteria:string; count:number;
   http:number|null; tools:number|null; original:string; comparable:string[];
@@ -16,7 +19,7 @@ type Overview = {total:number;vulnerable:number;blocked:number;held:number;verif
   alerts:number;analyses:number;runs:Row[];recent:History[]};
 type View = {
   items:Row[]; comparison:null|{status:string;reason:string;limit:string};
-  observation:{status:string;events:number;in_window:number;devices:number;alerts:number[];coverage:string;
+  observation:{status:string;telemetry:string;events:number;in_window:number;devices:number;alerts:number[];coverage:string;
     excluded:number;conflicts:number;start?:string;end?:string;
     matches:{ref:string;kind:string;via:string;delta_ms:number;device?:string;evidence?:string}[]};
   preview?:{digest:string;sections:[string,string[]][]};
@@ -27,7 +30,7 @@ type Props = {cursor:Cursor|null;runs:string[];setRuns:(ids:string[])=>void;
   range:string[];setRange:(v:string[])=>void;choose:(c:Cursor|null)=>void;
   sample:()=>void;revision:number};
 const btnLabels:Record<string,string>={VULNERABLE:"취약",BLOCKED_BY_ACCESS_CONTROL:"차단",INCONCLUSIVE:"보류"};
-const names:Record<string,string>={linked:"연관 분석 실습",exercise:"혼합 샘플",normal:"정상 샘플",upload:"업로드한 로그"};
+const names:Record<string,string>={lab:"실습 가져오기",linked:"연관 분석 실습",exercise:"혼합 샘플",normal:"정상 샘플",upload:"업로드한 로그"};
 const stamp=(s:string)=>s ? s.slice(0,16).replace("T"," ") : "시각 미상";
 const display=(i:Row)=>i.label.replace("합성 · ","").replace("-normal","");
 const tail=(v:string)=>v.slice(-7);
@@ -110,7 +113,7 @@ function Evidence({row,index}:{row:Row;index:number}) {
   return <article className="ws-card ws-details">
     <div className="ws-line"><h2>평가 {index?"B":"A"} · {tail(row.run)}</h2><Badge row={row}/></div>
     <small>{display(row)} · {stamp(row.started)} UTC</small>
-    <h3>{row.verdict}</h3><p>{row.detail}</p><code>{row.reason_code}</code>
+    <h3>{row.verdict}</h3><small>{row.control} · {row.target} / {row.scenario}</small><p>{row.detail}</p><code>{row.reason_code}</code>
     <p>근거 {row.count}건 · HTTP {row.http??"미기록"}회 · 도구 {row.tools??"미기록"}회</p>
     <details><summary>적용 정책과 재판정 내역</summary>
       <p>최초 {row.original} · 재판정 {row.state==="consistent"?"일치":"보류"}</p>
@@ -172,7 +175,7 @@ function Defense({obs,sel,range,setRange,jump}:{obs:View["observation"];sel:Sele
     <small>{obs.start?obs.start+" ~ "+obs.end:"기본 범위는 실행 전후 1분입니다."}</small>
     {sel.analysis&&obs.start&&<p>구간 {obs.in_window}건 · 식별자 일치 {obs.events}건 · 장비 {obs.devices}대 · 연관 경보 {obs.alerts.length}건
       · 참조 불일치 {obs.conflicts}건 · 제외 {obs.excluded}행</p>}
-    <p>{obs.coverage}</p>
+    <b>{obs.telemetry}</b><p>{obs.coverage}</p>
     {obs.alerts.slice(0,20).map(n=><button key={n} onClick={()=>jump(n)}>경보 {n} 근거로 이동 →</button>)}
     {!!obs.matches.length&&<details><summary>연관 근거 열기 · 최대 20건</summary><div className="ws-scroll">
       {obs.matches.map(m=><p key={m.ref}><b>{m.kind} · {m.via} · 시작 대비 {m.delta_ms}ms</b><br/>
@@ -186,7 +189,7 @@ function Settings(){
   return <div className="ws-home"><section className="ws-card"><h2>모델 및 전송</h2>
     <p>사용 중 · {mode?.method==="openai"?mode.model:"오프라인"}</p>
     <p>서버 설정 · {mode?.model||"오프라인 전용"}</p>
-    <p>상단에서 전환합니다. 같은 로그인에서 질문할 때마다 선택한 모델을 사용합니다. 로그아웃하면 초기화됩니다.</p>
+    <ModelStudy/><p>상단에서 전환합니다. 같은 로그인에서 질문할 때마다 선택한 모델을 사용합니다. 로그아웃하면 초기화됩니다.</p>
     <small>외부에는 정제한 질문, 임시 참조, 관측 수치, 판정과 최근 대화를 보냅니다. 질문에 민감정보를 적지 마세요.</small>
     </section><section className="ws-card"><h2>이력과 보고서</h2>
       <p>저장된 평가는 읽기 전용입니다. 시간 표시는 UTC 기준입니다.</p>
@@ -239,6 +242,8 @@ export default function Workspace(props:Props){
       {area!=="export"&&<button className="ws-primary" disabled={!first} onClick={()=>navigate("export")}>보고서 만들기 →</button>}</div>
     {area==="reports"&&<button onClick={props.sample}>연관 분석 실습 열기</button>}</div>;
   return <div className="ws-stack">
+    {area==="reports"&&<LabImport reload={()=>change(n=>n+1)}
+      open={key=>{if(key.startsWith("log_"))choose(selection(key));else open(key);}}/>}
     {area==="reports"&&<Catalogue rows={state.runs} selected={runs[0]} pick={open}/>}
     {controls}{actions}
     {data?.error&&<p className="log-alert">{data.error}</p>}

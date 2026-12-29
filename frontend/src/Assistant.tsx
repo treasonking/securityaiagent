@@ -8,9 +8,9 @@ export const areas: Record<Area, string> = {
   incident: "Investigations", export: "Reports", settings: "Settings",
 };
 export type Method = "records" | "openai";
-type Mode = { method: Method; model: string | null };
+type Mode = { method: Method; model: string | null; configured:string[]; available:string[]; can_check:boolean; checked:boolean };
 type Settings = {
-  mode?: Mode; selecting: boolean; area: Area; navigate: (a: Area) => void; reload: () => void;
+  selectModel:(name:string)=>void; discover:()=>void; mode?: Mode; selecting: boolean; area: Area; navigate: (a: Area) => void; reload: () => void;
 };
 const Assistant = createContext<Settings | null>(null);
 export const useAssistant = () => useContext(Assistant)!;
@@ -22,18 +22,18 @@ export function ModelBar({ area, navigate, children }: {
   const [selecting, setSelecting] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(0);
-  async function load(method?: Method) {
+  async function load(method?: Method, model?:string, check=false) {
     const request = ++pending.current;
     setSelecting(true);
     try {
-      const next = await investigationRequest<Mode>("/assistant/mode", method ? { method } : undefined);
+      const next = await investigationRequest<Mode>(check?"/assistant/models/check":"/assistant/mode", check?{}:method ? { method, model } : undefined);
       if (request !== pending.current) return;
       setMode(next);
       setError("");
     } catch {
       if (request !== pending.current) return;
-      setMode(undefined);
-      setError("대화 설정을 확인하지 못했습니다. 전송이 중지됐습니다.");
+      if(!check)setMode(undefined);
+      setError(check?"계정의 모델 목록을 확인하지 못했습니다. 기존 선택을 유지합니다.":"대화 설정을 확인하지 못했습니다. 전송이 중지됐습니다.");
     } finally { if (request === pending.current) setSelecting(false); }
   }
   useEffect(() => {
@@ -43,7 +43,7 @@ export function ModelBar({ area, navigate, children }: {
     return () => window.removeEventListener("focus", sync);
   }, []);
   const external = mode?.method === "openai";
-  return <Assistant.Provider value={{mode, selecting, area, navigate, reload: () => void load()}}>
+  return <Assistant.Provider value={{mode, selecting, area, navigate, selectModel:name=>void load("openai",name), discover:()=>void load(undefined,undefined,true), reload: () => void load()}}>
     <div className={"ai-bar" + (external ? " external" : "")}>
       <div className="ai-choice" role="group" aria-label="조사 대화 모델">
         <button disabled={!mode || selecting} aria-pressed={mode?.method === "records"}

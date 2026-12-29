@@ -26,6 +26,8 @@ class DesktopModel:
     """A server-owned model and a lazy key reader for the Windows shortcut only."""
     name: str
     read_key: Callable[[], str] = field(repr=False)
+    candidates: tuple[str, ...] = ()
+    discovery_required: bool = False
 
 
 class Question(BaseModel):

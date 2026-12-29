@@ -9,10 +9,10 @@ type Observation = {
 };
 type Review = {id:string; files:number; lines:number; findings:Observation[]; unknown:string[]};
 type Check = {key:string; label:string; cases:number; previous:number; before:string; after:string; change:string};
-export type Step = {name:string; origin?:"model"|"required"|"local"; status:string; summary:string; count:number; ms:number};
+export type Step = {name:string;source?:string;scope?:string; origin?:"model"|"required"|"local"; status:string; summary:string; count:number; ms:number};
 export type Saved = {
   id:string; created_at?:string; method:string; status:string; steps:Step[];
-  answer:null|{format:string; text:string; rows:string[][]; limitation:string; warnings?:string[]; selected:string[]};
+  answer:null|{format:string; text:string; rows:string[][]; limitation:string; hypothesis?:string;missing?:string[];warnings?:string[]; selected:string[]};
 };
 export type Controls = {review:Review|null; regression:Check[]; saved:Saved[]};
 export const api = <T,>(path:string, body?:unknown) => investigationRequest<T>("/assistant/"+path,body);
@@ -35,7 +35,9 @@ export function Answer({job}:{job:Saved}){
       {a.warnings?.map(note=><p role="note" className="agent-warning" key={note}>{note}</p>)}</>}
     {a.format==="table"?<table><tbody>{a.rows.map(([name,text],n)=>
       <tr key={n}><th>{name}</th><td>{text}</td></tr>)}</tbody></table>:<p className="agent-answer">{a.text}</p>}
-    <small>{a.limitation}</small>
+    {a.hypothesis&&<details><summary>미확인 추정 열기 · 관측 근거로 사용하지 않음</summary><p>{a.hypothesis}</p></details>}
+    {!!a.missing?.length&&<p>불충분한 자료 · {a.missing.join(" / ")}</p>}
+    <small>확인 한계 · {a.limitation}</small>
     {external&&<section aria-label="인용한 관측">
       <h3>저장 자료에서 확인한 근거</h3>
       {job.steps.filter(s=>a.selected.includes(s.name)).map(s=><p key={s.name}>{s.summary}</p>)}

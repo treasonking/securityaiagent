@@ -10,7 +10,7 @@ import ControlCenter from "./ControlCenter";
 import { restoreRuns } from "./workspace.js";
 
 type Analysis = {
-  analysis_id: string; created_at: string; source: "normal" | "exercise" | "upload" | "linked";
+  analysis_id: string; created_at: string; source: "normal" | "exercise" | "upload" | "linked" | "lab";
   status: "completed" | "invalid";
   summary: { accepted: number; excluded: number; alerts: number; deferred: number; total_lines: number };
   errors: { line: number; reason: string }[];
@@ -21,7 +21,7 @@ type Finding = {
 };
 type Listing = Analysis & { findings: Finding[]; page_size: number };
 type Evidence = Finding & Scope & { event_ids: string[]; page: number; page_size: number };
-const sources = { linked:"연관 분석 실습", exercise: "혼합 샘플", normal: "정상 샘플", upload: "업로드 파일" };
+const sources = { lab:"실습 가져오기", linked:"연관 분석 실습", exercise: "혼합 샘플", normal: "정상 샘플", upload: "업로드 파일" };
 const sections = { alerts: "경보", deferred: "판정 보류" };
 const time = (value: string) => value.replace("T", " ").replace(".000000Z", "Z");
 const date = (value: string) => new Date(value).toLocaleString("ko-KR", {

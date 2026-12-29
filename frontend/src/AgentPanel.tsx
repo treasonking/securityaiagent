@@ -5,7 +5,7 @@ import { useAssistant } from "./Assistant";
 import type { Selection } from "./workspace.js";
 
 type Job = Saved & {
-  question:string; error:string|null; saved:boolean; plans:string[][];
+  timings:Record<string,number>;required:string[];question:string; error:string|null; saved:boolean; plans:string[][];
   usage:{requests:number;input_tokens:number;output_tokens:number};
 };
 const phase:Record<string,string>={planning:"자료 선택 중",reading:"근거 조회 중",writing:"답변 검증 중",
@@ -18,7 +18,8 @@ const issue:Record<string,string>={
   TIMEOUT:"시간 한도를 넘겼습니다.",
 };
 const suggestions=["현재 프로젝트의 보안 구현 상태를 정리해줘.","이전 평가와 현재 평가를 비교해줘.",
-  "기존 보안 테스트에서 새로 실패한 항목을 정리해줘.","근거가 부족한 항목을 알려줘."];
+  "기존 보안 테스트에서 새로 실패한 항목을 정리해줘.","근거가 부족한 항목을 알려줘.","이번 모의훈련 결과를 종합적으로 평가해줘.","방어 로그에서도 해당 사건이 관측됐어?",
+  "코드 검토 결과와 평가 결과를 같이 설명해줘.","개발자에게 전달할 수정 권고를 정리해줘."];
 const jobsPath="agent/jobs/";
 
 export default function AgentPanel({selection,jump}:{selection:Selection;jump:()=>void}){
@@ -102,6 +103,9 @@ export default function AgentPanel({selection,jump}:{selection:Selection;jump:()
         <p><b>{job.question}</b></p>
         <small>{job.method==="records"?"오프라인":"OpenAI"} · {phase[job.status]} · 조회 {job.steps.length}개
           {job.method==="openai"&&" · 요청 "+job.usage.requests+"회 · 입력 / 출력 토큰 "+(job.usage.input_tokens||"미집계")+" / "+(job.usage.output_tokens||"미집계")}</small>
+        <div className="lab-times">{Object.entries(job.timings).map(([key,ms])=>
+          <small key={key}>{({planning:"계획",reading:"조회",writing:"작성"} as Record<string,string>)[key]} {ms} ms</small>)}</div>
+        {job.required.length>0&&<small>필수 자료 · {job.required.join(" / ")}</small>}
         {job.plans.map((names,n)=><div className="agent-plan" key={n}>
           <b>{n?"추가 조회":"조회 계획"}</b> {names.join(" → ")}</div>)}
         {job.error&&<p role="alert">{issue[job.error]||"분석을 완료하지 못했습니다."} ({job.error})</p>}
@@ -111,7 +115,7 @@ export default function AgentPanel({selection,jump}:{selection:Selection;jump:()
           {job.steps.map(s=><div key={s.name} className="agent-step">
             <div className="ws-line"><button onClick={()=>follow(s.name)}>{s.name} ↗</button>
               <small>{s.origin==="required"?"서버 필수 대조 · ":s.origin==="model"?"모델 선택 · ":s.origin==="local"?"오프라인 선택 · ":""}{job.answer?.selected.includes(s.name)?"인용 · ":""}{phase[s.status]} · {s.count}건 · {s.ms} ms</small></div>
-            <p>{s.summary}</p>
+            <small>{s.source} · {s.scope}</small><p>{s.summary}</p>
           </div>)}
         </details>}
       </article>)}
