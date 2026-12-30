@@ -207,6 +207,13 @@ def deploy(home, shortcut, commit, expected, *, apply=False, rollback=None, whee
         previous = journal / "previous.lnk"
         backup(home / "history.sqlite3", snapshot)
         shutil.copyfile(shortcut, previous)
+        # Keep the encrypted profile in the local journal. Never decrypt or export it.
+        for path, expected_digest in zip(settings, baseline):
+            if expected_digest is not None:
+                copy = journal / path.name
+                shutil.copyfile(path, copy)
+                if identity(copy) != expected_digest:
+                    raise ValueError("Configuration changed during backup")
         if not rollback:
             stage(dest, commit, wheels)
         probe(dest, snapshot)

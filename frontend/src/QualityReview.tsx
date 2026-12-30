@@ -26,7 +26,7 @@ export default function QualityReview(){
         return parseTrial(await f.text());
       }));
       set(data);choose(data[0].results[0].id);warn("");edit({});
-    }catch{warn("V2 평가 JSON을 1~3개 선택하세요. 파일당 최대 2 MB입니다.");}
+    }catch{warn("V2 또는 RC1 평가 JSON을 1~3개 선택하세요. 파일당 최대 2 MB입니다.");}
   }
   const example=trials[0]?.results.find(r=>r.id===id);
   function download(){
@@ -38,7 +38,7 @@ export default function QualityReview(){
     <details><summary>현재 세션 조사 사용량 · 최근 {usage?.length??0}건</summary>
       {usage?.map((job,i)=><p key={i}><Statistics job={job}/></p>)}
       <small>입력 전체에 일반 단가를 적용한 추정치입니다. 캐시 할인과 요금제는 반영하지 않습니다.</small></details>
-    <h3>한국어 답변 비교 · V2</h3>
+    <h3>한국어 답변 비교 · V2 / RC1</h3>
     <label>평가 JSON 열기 (최대 3개)<input type="file" multiple accept=".json" onChange={e=>void read(e.target.files)}/></label>
     <small>파일은 이 화면에서만 읽습니다. 다른 파일을 열거나 화면을 떠나기 전에 검토 메모를 내려받으세요.</small>
     {issue&&<p role="alert">{issue}</p>}

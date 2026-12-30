@@ -7,6 +7,7 @@ import secrets
 import sqlite3
 import tempfile
 import time
+import zipfile
 
 from scripts import update_desktop as updater
 from controller.repository import Repository
@@ -67,7 +68,47 @@ def lease(folder, number):
         stream.write(json.dumps({"ts": time.time(), "mac": f"02:00:00:00:01:{number:02x}", "assigned_addr": f"192.168.50.{number}", "host_name": f"new-{number}"}) + "\n")
 
 
-def verify(home, commit, wheels):
+LIFECYCLE = """
+import sys, time, httpx
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+from scripts import serve_offline_logs as api
+from scripts.desktop_offline_logs import LocalServer
+api.PORT = int(sys.argv[2])
+origin = f"http://127.0.0.1:{api.PORT}"
+home = Path(sys.argv[1])
+for i in range(2):
+    service = LocalServer(home)
+    service.start()
+    try:
+        for _ in range(300):
+            if service.ready or service.error:
+                break
+            time.sleep(.05)
+        assert service.ready, service.error
+        duplicate = LocalServer(home)
+        duplicate.start()
+        duplicate.join(5)
+        assert not duplicate.is_alive() and str(api.PORT) in duplicate.error
+        with httpx.Client(base_url=origin, headers={"Origin":origin}, trust_env=False) as c:
+            assert c.get("/api/health").raise_for_status().json()["status"]=="ok"
+            assert c.get("/api/offline-logs").status_code == 401
+            c.post("/api/session",json={"access_token":service.token}).raise_for_status()
+            assert c.get("/api/config").json()["offline_logs"]["network"]
+            assert len(c.get("/api/offline-logs").raise_for_status().json()["items"])==1
+            cases = "/api/offline-logs/network/cases"
+            key = c.get(cases).raise_for_status().json()[0]["id"]
+            assert c.get(cases+"/"+key).raise_for_status().json()["note"]=="kept note"
+            assert c.get("/").status_code==200
+    finally:
+        service.stop()
+        service.join(20)
+    assert not service.is_alive()
+print("PASS loopback startup, duplicate, authentication, history, incident, stop, restart")
+"""
+
+
+def verify(home, commit, wheels, archive=None):
     import win32com.client
     shell = win32com.client.Dispatch("WScript.Shell")
     link = home / updater.LINK
@@ -91,7 +132,12 @@ def verify(home, commit, wheels):
         db.execute("UPDATE log_analyses SET owner_id='local-user'")
     digest = updater.identity(database)
     profile = home / "investigation.dpapi"
-    profile.write_bytes(secrets.token_bytes(64))
+    from scripts.desktop_openai import configure, load_model
+    dummy = "sk-" + secrets.token_hex(28)
+    configure(home, "gpt-4.1-mini", dummy)
+    models = home / "models.json"
+    models.write_text(json.dumps(["gpt-5.4-mini"]))
+    configured = updater.identity(models)
     prior = updater.identity(profile)
     version = updater.identity(link)
     updater.deploy(home, link, commit, release.name)
@@ -110,6 +156,15 @@ def verify(home, commit, wheels):
     with closing(sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)) as db:
         assert db.execute("SELECT analysis_id FROM log_analyses").fetchone()[0] == sample["analysis_id"]
         assert db.execute("SELECT id FROM agent_results").fetchone()[0] == "prior"
+    restored = home / "restored"
+    restored.mkdir()
+    updater.backup(snapshot, restored / "history.sqlite3")
+    import shutil
+    for original in (models, profile):
+        shutil.copyfile(snapshot.parent / original.name, restored / original.name)
+        assert updater.identity(restored / original.name)==updater.identity(original)
+    assert load_model(restored).read_key()==dummy and load_model(restored).candidates==("gpt-5.4-mini",)
+    assert content(restored / "history.sqlite3")==content(database)
     installed = updater.identity(link)
     logs = home / "synthetic-logs"
     logs.mkdir()
@@ -147,6 +202,23 @@ def verify(home, commit, wheels):
     updater.verify_link(shell, link, active)
     use(active, "again")
     assert content(database) == saved and prior == updater.identity(profile)
+    def lifecycle(folder):
+        updater.command(folder / ".venv/Scripts/python.exe", "-I", "-B", "-c", LIFECYCLE, home, str(updater.GUARD[1]), cwd=folder)
+    lifecycle(active)
+    assert updater.identity(models)==configured and load_model(home).read_key()==dummy
+    assert content(database)==saved
+    if archive:
+        from scripts.build_rc1 import package
+        package(active, wheels, archive)
+        tree = home / "extracted"
+        with zipfile.ZipFile(archive) as z:
+            assert z.testzip() is None
+            z.extractall(tree)
+        import sys
+        updater.command(sys.executable, "-I", "-X", "utf8", "scripts/preview_rc1.py", "--prepare", cwd=tree)
+        lifecycle(tree)
+        assert content(database)==saved
+        print("PASS ZIP verification, offline install and settings restoration")
     print("PASS monitoring schema 5 to 6 to 7, preserved incident and changes, existing rows and notes, asset note, log position, older version on the upgraded history")
     print("PASS isolated install, preview, lock, restore and health, failed swap recovery, rollback, history and profile")
 
@@ -155,9 +227,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--commit", required=True)
     parser.add_argument("--wheels", type=Path)
+    parser.add_argument("--archive", type=Path)
     parser.add_argument("--guard-port", type=int, default=updater.GUARD[1],
                         help="Use a spare port when the real desktop application is running. Only this disposable copy is updated.")
     args = parser.parse_args()
     updater.GUARD = updater.GUARD[0], args.guard_port
     with tempfile.TemporaryDirectory(prefix="sai-") as temp:
-        verify(Path(temp), args.commit, args.wheels.resolve() if args.wheels else None)
+        verify(Path(temp), args.commit, args.wheels.resolve() if args.wheels else None, args.archive.resolve() if args.archive else None)

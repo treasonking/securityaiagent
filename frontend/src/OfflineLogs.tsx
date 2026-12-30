@@ -305,7 +305,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
       <div className="log-brand"><svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true">
         <path d="M18 2 32 8v10c0 8-7 13-14 16C11 31 4 26 4 18V8Z" stroke="currentColor" strokeWidth="2"/>
         <path d="M8 18h5l3-7 4 13 3-6h5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
-      </svg>SecurityLab</div>
+      </svg>SecurityLab <small>RC1</small></div>
       <nav className="ai-nav" aria-label="작업 영역">
         {(Object.keys(areas) as Area[]).map((a, i) => <button key={a} disabled={busy}
           aria-current={area === a ? "page" : undefined} onClick={() => navigate(a)}>

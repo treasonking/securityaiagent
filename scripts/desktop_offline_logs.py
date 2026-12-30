@@ -51,7 +51,7 @@ class LocalServer(threading.Thread):
                     return
                 if self.stopping.is_set():
                     return
-                app = offline_app(self.directory, self.token, desktop_model=load_model(self.directory))
+                app = offline_app(self.directory, self.token, desktop_model=load_model(self.directory), port=PORT)
                 config = uvicorn.Config(app, host=HOST, port=PORT, log_config=None,
                                         access_log=False, proxy_headers=False, timeout_keep_alive=KEEP_ALIVE)
                 self.server = uvicorn.Server(config)
@@ -61,7 +61,7 @@ class LocalServer(threading.Thread):
             self.error = "실행에 실패했습니다. 설치 환경과 이력 폴더 권한을 확인하세요."
 
 
-def main():
+def main(directory=None):
     import tkinter as tk
     from tkinter import messagebox, ttk
 
@@ -87,7 +87,7 @@ def main():
     label(top, "SecurityLab   /   오프라인 로그 분석", 12, "white", True).pack(fill="x")
     version = ROOT / "release.sha"
     if version.is_file():
-        label(top, "설치 버전 · " + version.read_text("ascii").strip()[:12], 9, "white").pack(fill="x")
+        label(top, "통합 RC1 · " + version.read_text("ascii").strip()[:12], 9, "white").pack(fill="x")
     body = tk.Frame(window, bg="white", padx=22, pady=18)
     body.pack(fill="both", expand=True)
     status = label(body, "로컬 서버 시작 중…", 12, teal, True)
@@ -95,7 +95,7 @@ def main():
     note = label(body, "브라우저가 열릴 때까지 잠시 기다려 주세요.", color=muted)
     note.pack(fill="x", pady=(4, 14))
 
-    service = LocalServer(Path.home() / ".securityai" / "offline-logs")
+    service = LocalServer(directory or Path.home() / ".securityai" / "offline-logs")
     copied = False
     opened = False
 
