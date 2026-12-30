@@ -1,0 +1,64 @@
+{
+  "baseline": "c851614d7a3dbf24c68dfc644998e06701aad334",
+  "candidate": "bundled SecurityAI orchestration candidate",
+  "before": {
+    "admin": [
+      "PASS",
+      1
+    ],
+    "user": [
+      "PASS",
+      10
+    ],
+    "mask": [
+      "PASS",
+      1
+    ],
+    "logs": [
+      "PASS",
+      1
+    ],
+    "preserve": [
+      "PASS",
+      1
+    ],
+    "report": [
+      "PASS",
+      1
+    ],
+    "model": [
+      "PASS",
+      1
+    ]
+  },
+  "after": {
+    "admin": [
+      "PASS",
+      1
+    ],
+    "user": [
+      "PASS",
+      10
+    ],
+    "mask": [
+      "PASS",
+      1
+    ],
+    "logs": [
+      "PASS",
+      1
+    ],
+    "preserve": [
+      "PASS",
+      1
+    ],
+    "report": [
+      "PASS",
+      1
+    ],
+    "model": [
+      "PASS",
+      1
+    ]
+  }
+}

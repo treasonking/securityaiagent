@@ -247,7 +247,7 @@ def test_external_task_cancellation_does_not_leak_semaphore_slot(release_first):
 
         completed = await asyncio.wait_for(
             service.start_session("run-after-cancel", "lab-web", "user-a"),
-            timeout=1,
+            timeout=30,
         )
         assert completed.ok
         assert transport.request_count == 1

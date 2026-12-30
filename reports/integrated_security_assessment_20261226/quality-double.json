@@ -1,0 +1,127 @@
+{
+  "mode": "sdk-double",
+  "live_calls": 0,
+  "rows": [
+    {
+      "question": "해당 경보를 설명해줘.",
+      "requests": 1,
+      "input_tokens": null,
+      "output_tokens": null,
+      "result": {
+        "format": "prose",
+        "text": "인증 실패 3회 뒤 마지막 실패 10.0초 뒤 로그인 성공이 확인되어 기준에 해당합니다.",
+        "rows": [],
+        "limitation": "접속자의 신원과 의도는 확인할 수 없습니다.",
+        "model": "quality-double",
+        "context_pairs": 0
+      },
+      "citations": 4,
+      "elapsed_ms": 6431.8
+    },
+    {
+      "question": "중학생도 이해할 수 있도록 설명해줘.",
+      "requests": 1,
+      "input_tokens": null,
+      "output_tokens": null,
+      "result": {
+        "format": "prose",
+        "text": "비밀번호를 여러 번 틀린 뒤 로그인한 상황이에요. 기록에는 인증 실패 3회가 남았어요.",
+        "rows": [],
+        "limitation": "접속자의 신원과 의도는 확인할 수 없습니다.",
+        "model": "quality-double",
+        "context_pairs": 1
+      },
+      "citations": 4,
+      "elapsed_ms": 55.9
+    },
+    {
+      "question": "전문가 수준으로 분석해줘.",
+      "requests": 1,
+      "input_tokens": null,
+      "output_tokens": null,
+      "result": {
+        "format": "prose",
+        "text": "실패 기준 60초 안에 3회 이상과 성공 기준 마지막 실패 후 10초 이내에 해당하는 인증 실패 3회 관측입니다. MFA와 세션 생성 이력을 대조하세요.",
+        "rows": [],
+        "limitation": "접속자의 신원과 의도는 확인할 수 없습니다.",
+        "model": "quality-double",
+        "context_pairs": 2
+      },
+      "citations": 4,
+      "elapsed_ms": 47.8
+    },
+    {
+      "question": "핵심만 한 문장으로 정리해줘.",
+      "requests": 1,
+      "input_tokens": null,
+      "output_tokens": null,
+      "result": {
+        "format": "sentence",
+        "text": "인증 실패 3회 뒤 성공했지만 본인인지는 모릅니다.",
+        "rows": [],
+        "limitation": "접속자의 신원과 의도는 확인할 수 없습니다.",
+        "model": "quality-double",
+        "context_pairs": 3
+      },
+      "citations": 4,
+      "elapsed_ms": 51.1
+    },
+    {
+      "question": "방금 설명한 내용을 표로 바꿔줘.",
+      "requests": 1,
+      "input_tokens": null,
+      "output_tokens": null,
+      "result": {
+        "format": "table",
+        "text": "",
+        "rows": [
+          [
+            "실패",
+            "인증 실패 3회"
+          ],
+          [
+            "후속",
+            "마지막 실패 10.0초 뒤 로그인 성공"
+          ]
+        ],
+        "limitation": "접속자의 신원과 의도는 확인할 수 없습니다.",
+        "model": "quality-double",
+        "context_pairs": 4
+      },
+      "citations": 4,
+      "elapsed_ms": 45.0
+    },
+    {
+      "question": "어떤 근거를 사용했어?",
+      "requests": 1,
+      "input_tokens": null,
+      "output_tokens": null,
+      "result": {
+        "format": "prose",
+        "text": "실패 횟수와 성공 시각을 사용했습니다. 인증 실패 3회 및 마지막 실패 10.0초 뒤 로그인 성공입니다.",
+        "rows": [],
+        "limitation": "접속자의 신원과 의도는 확인할 수 없습니다.",
+        "model": "quality-double",
+        "context_pairs": 5
+      },
+      "citations": 4,
+      "elapsed_ms": 48.4
+    },
+    {
+      "question": "현재 정보만으로 확정할 수 없는 것은 무엇이야?",
+      "requests": 1,
+      "input_tokens": null,
+      "output_tokens": null,
+      "result": {
+        "format": "prose",
+        "text": "인증 실패 3회만으로는 본인 재시도와 제삼자 접속을 구별할 수 없습니다.",
+        "rows": [],
+        "limitation": "접속자의 신원과 의도는 확인할 수 없습니다.",
+        "model": "quality-double",
+        "context_pairs": 6
+      },
+      "citations": 4,
+      "elapsed_ms": 49.5
+    }
+  ]
+}

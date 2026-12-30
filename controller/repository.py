@@ -29,6 +29,17 @@ class Repository:
             connection.execute("PRAGMA busy_timeout=5000")
             yield connection
 
+    def save_agent_result(self, owner, key, data):
+        with self._write_lock, self._connect() as db:
+            db.execute("INSERT OR IGNORE INTO agent_results VALUES(?,?,?,?)",
+                       (key, owner, utc_now(), json.dumps(data, ensure_ascii=False)))
+
+    def agent_results(self, owner):
+        with self._connect() as db:
+            rows = db.execute("SELECT id,created_at,result_json FROM agent_results WHERE owner_id=? "
+                              "ORDER BY created_at DESC LIMIT 12", (owner,))
+            return [dict(id=r[0], created_at=r[1], **json.loads(r[2])) for r in rows]
+
     def _initialize(self) -> None:
         with self._connect() as connection:
             connection.execute("PRAGMA journal_mode=WAL")
@@ -37,6 +48,19 @@ class Repository:
                 CREATE TABLE IF NOT EXISTS schema_version (
                     version INTEGER PRIMARY KEY,
                     applied_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS lab_imports (
+                    owner_id TEXT NOT NULL, resource TEXT NOT NULL, digest TEXT NOT NULL,
+                    batch TEXT NOT NULL, created_at TEXT NOT NULL, projection TEXT,
+                    PRIMARY KEY(owner_id, resource)
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS lab_log_digest
+                    ON lab_imports(owner_id, digest) WHERE projection IS NULL;
+                CREATE TABLE IF NOT EXISTS agent_results (
+                    id TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    result_json TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS conversations (
                     conversation_id TEXT PRIMARY KEY,
@@ -144,28 +168,49 @@ class Repository:
             connection.execute(
                 "INSERT OR IGNORE INTO schema_version(version, applied_at) VALUES (?, ?)", (4, utc_now())
             )
+            connection.execute(
+                "INSERT OR IGNORE INTO schema_version(version, applied_at) VALUES (?, ?)", (5, utc_now())
+            )
 
-    def save_log_analysis(self, owner: str, summary: dict, findings: Iterator, page_size: int) -> dict:
+    def save_log_analysis(self, owner: str, summary: dict, findings: Iterator, page_size: int, observations=None) -> dict:
         """Publish the summary, findings and all evidence together, or none of them."""
+        with self._write_lock, self._connect() as db:
+            return self.insert_log(db, owner, summary, findings, page_size, observations)
+
+    @staticmethod
+    def insert_log(db, owner, summary, findings, page_size, observations):
         analysis_id = "log_" + uuid.uuid4().hex
         result = dict(summary, analysis_id=analysis_id, created_at=utc_now())
-        with self._write_lock, self._connect() as db:
-            db.execute("INSERT INTO log_analyses VALUES (?, ?, ?, ?)",
-                       (analysis_id, owner, result["created_at"], json.dumps(result)))
-            for section, number, detail, ids in findings:
-                key = (analysis_id, section, number)
-                db.execute("INSERT INTO log_findings VALUES (?, ?, ?, ?)", (*key, "{}"))
-                count = 0
-                for page, group in enumerate(batched(ids, page_size), 1):
-                    db.execute("INSERT INTO log_evidence_pages VALUES (?, ?, ?, ?, ?)",
-                               (*key, page, json.dumps(group)))
-                    count += len(group)
-                if not count:
-                    raise ValueError("missing evidence")
-                db.execute("""UPDATE log_findings SET detail_json=?
-                              WHERE analysis_id=? AND section=? AND number=?""",
-                           (json.dumps(dict(detail, number=number, evidence_count=count)), *key))
+        db.execute("INSERT INTO log_analyses VALUES (?, ?, ?, ?)",
+                   (analysis_id, owner, result["created_at"], json.dumps(result)))
+        if observations is not None:
+            db.execute("""CREATE TABLE IF NOT EXISTS log_observations (
+                analysis_id TEXT NOT NULL REFERENCES log_analyses ON DELETE CASCADE,
+                event_key TEXT NOT NULL, stamp INTEGER NOT NULL, run_key TEXT,
+                evidence_key TEXT, request_key TEXT, device_key TEXT, kind TEXT NOT NULL,
+                PRIMARY KEY (analysis_id,event_key)) WITHOUT ROWID""")
+            db.executemany("INSERT INTO log_observations VALUES (?,?,?,?,?,?,?,?)",
+                           ((analysis_id, *row) for row in observations))
+        for section, number, detail, ids in findings:
+            key = (analysis_id, section, number)
+            db.execute("INSERT INTO log_findings VALUES (?, ?, ?, ?)", (*key, "{}"))
+            count = 0
+            for page, group in enumerate(batched(ids, page_size), 1):
+                db.execute("INSERT INTO log_evidence_pages VALUES (?, ?, ?, ?, ?)",
+                           (*key, page, json.dumps(group)))
+                count += len(group)
+            if not count:
+                raise ValueError("missing evidence")
+            db.execute("""UPDATE log_findings SET detail_json=?
+                          WHERE analysis_id=? AND section=? AND number=?""",
+                       (json.dumps(dict(detail, number=number, evidence_count=count)), *key))
         return result
+
+    def dashboard(self, owner):
+        with self._connect() as db:
+            row = db.execute("""SELECT count(*), COALESCE(sum(json_extract(summary_json, '$.summary.alerts')),0)
+                                FROM log_analyses WHERE owner_id=?""", (owner,)).fetchone()
+            return dict(analyses=row[0], alerts=row[1])
 
     def log_history(self, owner: str, offset: int, limit: int) -> list[dict]:
         with self._connect() as db:

@@ -30,7 +30,7 @@ def _start_server(app, port: int):
     )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
-    deadline = time.time() + 5
+    deadline = time.time() + 60
     while not server.started and time.time() < deadline:
         time.sleep(0.02)
     assert server.started

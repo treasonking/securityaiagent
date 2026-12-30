@@ -1,0 +1,250 @@
+{
+  "offline-rc1": {
+    "version": 2,
+    "mode": "offline",
+    "model": null,
+    "requests": 0,
+    "checks": {
+      "intent": [
+        50,
+        50
+      ],
+      "time": [
+        50,
+        50
+      ],
+      "numeric": [
+        45,
+        45
+      ],
+      "grounding": [
+        50,
+        50
+      ],
+      "follow": [
+        8,
+        8
+      ],
+      "form": [
+        45,
+        45
+      ],
+      "claims": [
+        45,
+        45
+      ],
+      "state": [
+        50,
+        50
+      ]
+    },
+    "median_ms": 6.75,
+    "passed": 50,
+    "suite": "rc1",
+    "statistics": {
+      "average_ms": 6.862,
+      "p50_ms": 6.75,
+      "p95_ms": 8.9,
+      "duplicate_bodies": 7,
+      "completed": 41,
+      "duplicate_rate": 0.1707317073170732,
+      "claim_flags": 0,
+      "screened": 45,
+      "claim_flag_rate": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "estimated_usd": null,
+      "status_counts": {
+        "done": 41,
+        "held": 9
+      }
+    },
+    "budget": null
+  },
+  "offline-v2": {
+    "version": 2,
+    "mode": "offline",
+    "model": null,
+    "requests": 0,
+    "checks": {
+      "intent": [
+        100,
+        100
+      ],
+      "time": [
+        100,
+        100
+      ],
+      "numeric": [
+        95,
+        95
+      ],
+      "grounding": [
+        100,
+        100
+      ],
+      "follow": [
+        17,
+        17
+      ],
+      "form": [
+        95,
+        95
+      ],
+      "claims": [
+        95,
+        95
+      ],
+      "state": [
+        100,
+        100
+      ]
+    },
+    "median_ms": 7.1,
+    "passed": 100,
+    "suite": "v2",
+    "statistics": {
+      "average_ms": 7.427,
+      "p50_ms": 7.1,
+      "p95_ms": 10.5,
+      "duplicate_bodies": 27,
+      "completed": 85,
+      "duplicate_rate": 0.3176470588235294,
+      "claim_flags": 0,
+      "screened": 95,
+      "claim_flag_rate": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "estimated_usd": null,
+      "status_counts": {
+        "done": 85,
+        "held": 15
+      }
+    },
+    "budget": null
+  },
+  "double-rc1": {
+    "version": 2,
+    "mode": "double",
+    "model": "sdk-double",
+    "requests": 46,
+    "checks": {
+      "intent": [
+        50,
+        50
+      ],
+      "time": [
+        50,
+        50
+      ],
+      "numeric": [
+        45,
+        45
+      ],
+      "grounding": [
+        50,
+        50
+      ],
+      "follow": [
+        8,
+        8
+      ],
+      "form": [
+        45,
+        45
+      ],
+      "claims": [
+        45,
+        45
+      ],
+      "state": [
+        50,
+        50
+      ]
+    },
+    "median_ms": 44.2,
+    "passed": 50,
+    "suite": "rc1",
+    "statistics": {
+      "average_ms": 143.068,
+      "p50_ms": 44.2,
+      "p95_ms": 88.3,
+      "duplicate_bodies": 39,
+      "completed": 41,
+      "duplicate_rate": 0.9512195121951219,
+      "claim_flags": 0,
+      "screened": 45,
+      "claim_flag_rate": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "estimated_usd": null,
+      "status_counts": {
+        "done": 41,
+        "held": 9
+      }
+    },
+    "budget": null
+  },
+  "double-v2": {
+    "version": 2,
+    "mode": "double",
+    "model": "sdk-double",
+    "requests": 88,
+    "checks": {
+      "intent": [
+        100,
+        100
+      ],
+      "time": [
+        100,
+        100
+      ],
+      "numeric": [
+        95,
+        95
+      ],
+      "grounding": [
+        100,
+        100
+      ],
+      "follow": [
+        17,
+        17
+      ],
+      "form": [
+        95,
+        95
+      ],
+      "claims": [
+        95,
+        95
+      ],
+      "state": [
+        100,
+        100
+      ]
+    },
+    "median_ms": 40.1,
+    "passed": 100,
+    "suite": "v2",
+    "statistics": {
+      "average_ms": 42.126,
+      "p50_ms": 40.1,
+      "p95_ms": 63.0,
+      "duplicate_bodies": 82,
+      "completed": 85,
+      "duplicate_rate": 0.9647058823529412,
+      "claim_flags": 0,
+      "screened": 95,
+      "claim_flag_rate": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "estimated_usd": null,
+      "status_counts": {
+        "done": 85,
+        "held": 15
+      }
+    },
+    "budget": null
+  }
+}

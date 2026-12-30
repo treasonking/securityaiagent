@@ -19,6 +19,7 @@ from common.sanitize import redact_text
 from common.schemas import Evidence, OfflineVerificationImport, RunReport, RunStatus, Verdict
 from controller.auth import SessionSigner
 from controller.engine import RunEngine
+from controller.log_investigation import DesktopModel
 from controller.manager import ManagerSettings, RunManager
 from controller.offline_logs import MAX_BYTES, attach_log_analysis
 from controller.reporting import ReportWriter
@@ -50,6 +51,8 @@ class AppSettings:
     offline_import_token: str | None = None
     saved_results_only: bool = False
     offline_logs_only: bool = False
+    # Desktop only. The background collector starts and stops with the application.
+    monitor_network: bool = True
 
 
 class SessionRequest(BaseModel):
@@ -77,6 +80,7 @@ def create_app(
     clients: dict[str, ToolClient],
     repository: Repository | None = None,
     workspace=None,
+    desktop_model: DesktopModel | None = None,
 ) -> FastAPI:
     repo = repository or Repository(settings.database_path)
     repo.interrupt_unfinished_runs()
@@ -101,7 +105,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        yield
+        if network is not None and settings.monitor_network:
+            network.monitor.start()
+        try:
+            yield
+        finally:
+            if network is not None:
+                network.monitor.stop()
         await manager.shutdown()
         if workspace is not None:
             await workspace.shutdown()
@@ -189,6 +199,8 @@ def create_app(
         _owner_id: str = Depends(write_owner),
     ) -> dict[str, str]:
         signer.revoke(sl_session)
+        if not settings.saved_results_only:
+            dialogues.discard(sl_session)
         response.delete_cookie("sl_session", path="/")
         return {"status": "logged_out"}
 
@@ -201,16 +213,19 @@ def create_app(
             "phase_2": {"nmap": "not_implemented", "playwright": "not_implemented"},
         }
 
-    investigation_model = (settings.model_id if settings.openai_configured
-                           and not settings.offline_logs_only else None)
+    investigation_model = settings.model_id if settings.openai_configured else None
+    if settings.offline_logs_only:
+        # Never enable regular chat providers or inherit a machine key on the desktop.
+        investigation_model = desktop_model
 
     @app.get("/api/config")
     async def config(_owner_id: str = Depends(owner)) -> dict[str, object]:
         return {
             "workflow": "fixed-scenario-verifier-with-llm-candidate-generation",
             "offline_logs": None if settings.saved_results_only else {
-                "max_bytes": MAX_BYTES, "standalone": settings.offline_logs_only,
+                "max_bytes": MAX_BYTES, "standalone": settings.offline_logs_only, "network": network is not None,
                 "investigation_model": bool(investigation_model),
+                "desktop_model": desktop_model.name if settings.offline_logs_only and desktop_model else None,
             },
             "providers": {
                 "mock": {"configured": True, "verified": True},
@@ -405,10 +420,22 @@ def create_app(
             raise HTTPException(status_code=404, detail="run not found")
         return {"events": repo.list_events(run_id)}
 
+    network = None
+    if settings.offline_logs_only and not settings.saved_results_only:
+        # Only the loopback desktop application may read local interfaces and operator-selected folders.
+        from controller.network.api import Network, attach_network
+        network = Network(repo)
+        attach_network(app, network, owner, write_owner)
+    app.state.network = network
     from controller.workspace_api import attach_workspace
     attach_workspace(app,workspace,owner,write_owner,saved_results_only=settings.saved_results_only)
     if not settings.saved_results_only:
-        attach_log_analysis(app, repo, owner, write_owner, investigation_model)
+        from controller.dialogue_api import attach_dialogues
+        dialogues = attach_dialogues(app, repo, owner, write_owner, investigation_model,
+                                     workspace.reports if workspace is not None else settings.reports_path,
+                                     settings.session_ttl_seconds, network=network)
+        attach_log_analysis(app, repo, owner, write_owner, investigation_model,
+                            investigations=dialogues.investigations)
     frontend_dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
     if frontend_dist.exists():
         app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")

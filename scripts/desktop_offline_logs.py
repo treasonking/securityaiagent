@@ -38,7 +38,8 @@ class LocalServer(threading.Thread):
     def run(self):
         try:
             import uvicorn
-            from scripts.serve_offline_logs import HOST, PORT, offline_app
+            from scripts.desktop_openai import load_model
+            from scripts.serve_offline_logs import HOST, KEEP_ALIVE, PORT, offline_app
 
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
                 if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
@@ -50,9 +51,9 @@ class LocalServer(threading.Thread):
                     return
                 if self.stopping.is_set():
                     return
-                app = offline_app(self.directory, self.token)
+                app = offline_app(self.directory, self.token, desktop_model=load_model(self.directory), port=PORT)
                 config = uvicorn.Config(app, host=HOST, port=PORT, log_config=None,
-                                        access_log=False, proxy_headers=False)
+                                        access_log=False, proxy_headers=False, timeout_keep_alive=KEEP_ALIVE)
                 self.server = uvicorn.Server(config)
                 if not self.stopping.is_set():
                     self.server.run(sockets=[sock])
@@ -60,7 +61,7 @@ class LocalServer(threading.Thread):
             self.error = "실행에 실패했습니다. 설치 환경과 이력 폴더 권한을 확인하세요."
 
 
-def main():
+def main(directory=None):
     import tkinter as tk
     from tkinter import messagebox, ttk
 
@@ -84,6 +85,9 @@ def main():
     top = tk.Frame(window, bg=dark, padx=22, pady=14)
     top.pack(fill="x")
     label(top, "SecurityLab   /   오프라인 로그 분석", 12, "white", True).pack(fill="x")
+    version = ROOT / "release.sha"
+    if version.is_file():
+        label(top, "통합 RC1 · " + version.read_text("ascii").strip()[:12], 9, "white").pack(fill="x")
     body = tk.Frame(window, bg="white", padx=22, pady=18)
     body.pack(fill="both", expand=True)
     status = label(body, "로컬 서버 시작 중…", 12, teal, True)
@@ -91,7 +95,7 @@ def main():
     note = label(body, "브라우저가 열릴 때까지 잠시 기다려 주세요.", color=muted)
     note.pack(fill="x", pady=(4, 14))
 
-    service = LocalServer(Path.home() / ".securityai" / "offline-logs")
+    service = LocalServer(directory or Path.home() / ".securityai" / "offline-logs")
     copied = False
     opened = False
 
@@ -163,7 +167,7 @@ def main():
                             state="normal" if action is stop else "disabled")
         button.pack(side="left", padx=(0, 6))
         buttons.append(button)
-    label(body, "창을 닫으면 서버가 종료됩니다. 분석 이력은 유지됩니다.", 9, muted).pack(
+    label(body, "창을 닫으면 모니터링과 서버가 종료됩니다. 기록과 읽은 위치는 유지됩니다.", 9, muted).pack(
         fill="x", pady=(14, 0))
     window.protocol("WM_DELETE_WINDOW", stop)
     window.deiconify()

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query,
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
+from controller.observations import index
 from controller.log_investigation import Investigations, Question, Review
 from controller.repository import Repository
 from offline_detection.detail import RULES, _explain
@@ -49,14 +50,17 @@ def findings(report):
             yield section, number, details, row["event_ids"]
 
 
-def analyze(repo: Repository, owner: str, path: Path, source: str):
+def analyze(repo: Repository, owner: str, path: Path, source: str, *, transaction=None):
     with open_report(path, ROOT / "rules.json") as report:
         result = {
             "source": source, "summary": report.summary,
             "status": "completed" if report.summary["accepted"] else "invalid",
             "errors": list(islice(report.rows("errors"), 10)),
         }
-        return repo.save_log_analysis(owner, result, findings(report), PREVIEW)
+        data = owner, dict(result, indexed=True), findings(report), PREVIEW, index(path)
+        if transaction is not None:
+            return repo.insert_log(transaction, *data)
+        return repo.save_log_analysis(*data)
 
 
 async def receive(request: Request, path: Path):
@@ -79,9 +83,9 @@ async def receive(request: Request, path: Path):
         raise HTTPException(400, "업로드가 완료되지 않았습니다.")
 
 
-def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None):
+def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None, *, investigations=None):
     router = APIRouter(prefix="/api/offline-logs")
-    investigations = Investigations(repo, model_id)
+    investigations = investigations or Investigations(repo, model_id)
     gate = asyncio.Lock()
 
     async def submit(user, *, request=None, sample=None):
@@ -90,7 +94,7 @@ def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None
         async with gate:
             try:
                 if sample is not None:
-                    return await run_in_threadpool(analyze, repo, user, SAMPLES[sample], sample)
+                    return await run_in_threadpool(analyze, repo, user, ROOT / "samples/linked.jsonl" if sample == "linked" else SAMPLES[sample], sample)
                 with TemporaryDirectory(prefix="securityai-log-") as folder:
                     path = Path(folder) / "input.jsonl"
                     await receive(request, path)
@@ -108,7 +112,7 @@ def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None
         return await submit(user, request=request)
 
     @router.post("/samples/{name}", status_code=201)
-    async def sample(name: Literal["exercise", "normal"], user: str = Depends(write_owner)):
+    async def sample(name: Literal["exercise", "normal", "linked"], user: str = Depends(write_owner)):
         return await submit(user, sample=name)
 
     @router.get("")
@@ -135,6 +139,9 @@ def attach_log_analysis(app, repo: Repository, owner, write_owner, model_id=None
     @router.post("/{analysis_id}/{section}/{number}/ask")
     async def ask(analysis_id: AnalysisId, section: Section, number: Number,
                   question: Question, user: str = Depends(write_owner)):
+        if question.method == "openai" and getattr(model_id, "discovery_required", False):
+            # Desktop accounts must use the session-bound /assistant/dialogue route.
+            raise HTTPException(403, "USE_ASSISTANT_SESSION")
         return await investigations.ask(user, (analysis_id, section, number), question)
 
     @router.post("/{analysis_id}/{section}/{number}/notes")

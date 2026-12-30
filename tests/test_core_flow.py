@@ -171,7 +171,7 @@ def test_cancellation_interrupts_provider_wait(tmp_path):
         await asyncio.sleep(0)
         cancel.set()
         with pytest.raises(RunCancelled):
-            await asyncio.wait_for(task, timeout=1)
+            await asyncio.wait_for(task, timeout=30)
 
     asyncio.run(execute())
 

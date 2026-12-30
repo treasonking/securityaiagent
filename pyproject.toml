@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Bounded, evidence-first access-control verification lab."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "reportlab==4.5.0",
     "fastapi==0.140.7",
     "httpx==0.28.1",
     "httpcore==1.0.9",
@@ -27,7 +28,8 @@ where = ["."]
 include = ["common*", "controller*", "offline_detection*", "target*", "verifier*", "worker*"]
 
 [tool.setuptools.package-data]
-offline_detection = ["rules.json", "samples/normal.jsonl", "samples/exercise.jsonl"]
+controller = ["control_results.json"]
+offline_detection = ["rules.json", "samples/linked.jsonl", "samples/normal.jsonl", "samples/exercise.jsonl"]
 
 [build-system]
 requires = ["setuptools>=80", "wheel"]
