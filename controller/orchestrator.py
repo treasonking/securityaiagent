@@ -320,6 +320,11 @@ def attach(router, service, owner, write_owner):
     async def review(request: Request, user: str = Depends(write_owner)):
         return login(request).workspace.replace(await code_review.upload(request))
 
+    @router.get("/agent/usage")
+    async def usage_history(request: Request, user: str = Depends(owner)):
+        return [dict(metrics=j.public()["metrics"], usage=j.usage, status=j.status, error=j.error)
+                for j in list(login(request).workspace.jobs.values())[-12:]][::-1]
+
     @router.post("/agent/history")
     async def history(request: Request, scope: Scope, user: str = Depends(write_owner)):
         return [job.public() for job in login(request).workspace.matching(scope)][-8:]
@@ -346,7 +351,8 @@ def attach(router, service, owner, write_owner):
             raise HTTPException(404, "ANALYSIS_NOT_FOUND")
         if state.method != cmd.prompt.method or any(j.task and not j.task.done() for j in workspace.jobs.values()):
             raise HTTPException(409, "DIALOGUE_CHANGED")
-        prior = [j for j in workspace.matching(scope) if j.status in ("done", "held")]
+        prior = [j for j in workspace.matching(scope) if j.status in ("done", "held")
+                 and not (j.answer or {}).get("clarification_required")]
         sources = Sources(service, user, monitoring.focus(scope.selection, cmd.prompt.question), workspace.review)
         job = Job(scope, cmd.prompt)
         job.period_choice=cmd.period_choice
@@ -377,6 +383,8 @@ def attach(router, service, owner, write_owner):
         if job.status not in ("done", "held"):
             raise HTTPException(409, "NO_RESULT")
         # Save only validated findings. Never persist the private prompt or uploaded file.
+        if job.answer.get("clarification_required"):
+            raise HTTPException(409,"NO_RESULT")
         data = dict(method=job.prompt.method, status=job.status, answer=job.answer, steps=job.steps)
         if job.answer.get("case_id"):
             from controller.network.cases import save_summary

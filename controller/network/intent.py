@@ -103,7 +103,9 @@ async def semantic(model,question,local,previous):
 기록 재구성이나 도구 호출은 하지 않는다. 정의한 열거형 이외의 문자열을 출력하지 않는다.""",output_limit=240)
         result=Meaning.model_validate(result.model_dump())
         if result.follow_up_context and not previous:
-            raise ValueError("no context")
+            if not local.follow_up_context:
+                raise ValueError("no context")
+            result.follow_up_context=True
         # Explicit format/detail instructions win over model defaults.
         if local.output_format!="prose":
             result.output_format=local.output_format

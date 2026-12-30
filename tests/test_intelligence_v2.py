@@ -65,7 +65,9 @@ def test_ordered_conversation(sample):
     create(c,t-1)
     selected=start(c,"첫 번째 사건을 자세히 설명해줘.")
     assert selected["answer"]["case_id"]==a["id"]
+    assert start(c,"어제도 비슷한 일이 있었어?")["status"]=="held"
     other=start(c,"어제도 비슷한 일이 있었어?",choice="question")
+    assert c.get(API+"/agent/usage").json()[0]["metrics"]["total_tokens"]==0
     assert other["answer"]["incidents"][0]["id"]==old["id"]
     for q,fmt in [("그걸 일반인도 이해하게 설명해줘.","prose"),("지금까지 내용을 표로 정리해줘.","table"),
                   ("보고서로 만들어줘.","report")]:
@@ -117,3 +119,16 @@ def test_cost_and_unknown_rate():
     assert metrics("gpt-5.4-mini",args,9)["estimated_usd"]==5.25
     assert metrics("test",args,9)["estimated_usd"] is None
     assert metrics("gpt-4.1-mini",args,9,True)["estimated_usd"] is None
+
+
+def test_metrics_follow_the_question(sample):
+    c,*_=sample
+    alert=start(c,"오늘과 어제의 경보 수를 비교해줘.")["answer"]
+    assert "경보 · 현재 2건, 비교 1건" in alert["text"]
+    assert "인증 실패" not in alert["text"]
+    q=start(c,"오늘 인증 실패 기록 24건을 시간순으로 정리해줘.")
+    evidence=q["answer"]["evidence_events"]
+    assert len(evidence)==3 and [e["at"] for e in evidence]==sorted(e["at"] for e in evidence)
+    again=start(c,"같은 근거로 다시 쉽게 설명해줘.",rephrase=q["id"])["answer"]
+    assert "인증 실패 3건" in again["text"] and again["evidence_events"]==evidence
+    assert again["analysis_plan"]["time_range"]==q["answer"]["analysis_plan"]["time_range"]

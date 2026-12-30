@@ -71,16 +71,24 @@ def _parse(text, now):
     # Do not re-interpret the day of a date as a duration.
     rest=ATOM.sub(" ",text)
     rest=re.sub(r"(?:부터|~|에서)\s*\d{1,2}\s*일(?:까지)?","",rest) if days else rest
-    if "전날" in rest and not days and "비교" not in rest and "대비" not in rest:
-        return calendar("전날",today-timedelta(days=1),today,now)
     months=list(CAL.finditer(rest))
     durations=[m for m in SPAN.finditer(rest) if m["prefix"] or m["unit"]=="시간"
                or re.match(r"간| 동안",rest[m.end():])]
+    if "전날" in rest and not days and not (months or durations) and "비교" not in rest and "대비" not in rest:
+        return calendar("전날",today-timedelta(days=1),today,now)
     if re.search(r"\d+\s*/\s*\d+|\d+\s*(?:년|월)|며칠|요즘|언젠가|얼마\s*전|지난번|그때|다음\s*(?:달|주)|내일|모레|지난\s*날",rest):
         raise Unclear("연·월·일 또는 최근 며칠인지 지정하세요.")
+    if len(months)==2 and COMPARE.search(rest) and not (days or durations):
+        kind={x[0].replace(" ","") for x in months}
+        if kind=={"이번주","지난주"} or kind=={"이번달","지난달"}:
+            months=[m for m in months if m[0].startswith("이번")]
     if sum(map(bool,[days,months,durations]))>1 or len(durations)>1 or len(months)>1:
         raise Unclear("기간 표현이 겹칩니다. 조회할 기간 하나를 선택하세요.")
+    if re.search(r"오전|오후|\d+\s*시(?!간)|\d+:\d+|\d+\s*분\s*(?:전|동안|간)|(?:지난|이번|다음)?\s*[월화수목금토일]요일",rest):
+        raise Unclear("시각이나 요일만으로 구간을 정할 수 없습니다. 날짜 또는 지원하는 시간 창을 선택하세요.")
     if days:
+        if re.search(r"(?<!\d)\d+\s*일(?![정자시])",rest):
+            raise Unclear("비교할 날짜의 월과 일을 모두 지정하세요.")
         values=[_date(m,today) for m in days]
         tail=rest.strip()
         short=re.search(r"^\s*(?:부터|~|에서)\s*(\d{1,2})\s*일(?:까지)?",text[days[0].end():])
@@ -148,7 +156,7 @@ def parse(question, now):
     text=unicodedata.normalize("NFKC",question)
     text=re.sub(r"(?:최근|지난)?\s*일주일","최근 7일",text)
     text=re.sub(r"최근\s*하루","최근 1일",text)
-    text=text.replace("어제랑 오늘","어제와 오늘")
+    text=text.replace("이달","이번 달").replace("어제랑 오늘","어제와 오늘")
     text=re.sub("오늘과 어제","어제와 오늘",text)
     text=re.sub(r"(?:어제|전일)\s*(?:보다|대비)\s*오늘","어제와 오늘",text)
     text=re.sub(r"전일\s*(?:대비|비교)","전날 비교",text)

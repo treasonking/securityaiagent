@@ -30,7 +30,7 @@ def facts(d):
     group_notes=", ".join(f"{key} 조회 {count}건" for key,count in d["categories"].items())
     return {"관측":brief.summary(d),"송수신":brief.traffic(d),
             "장비":f"등록 {n}대, 관리 {managed}대, 첫 관측 {fresh}대 · 메모 있는 장비 {noted}대 " + tags,
-            "경보":(types or "경보 기록 없음")+f" · 기간과 무관한 현재 검토 대상 사건 {len(d['pending'])}건",
+            "경보":(types or "경보 기록 없음")+f" · 기간과 무관한 현재 검토 대상 사건 {d.get('pending_count',len(d['pending']))}건",
             "시간순":events or "시각이 있는 기록 없음",
             "수집":f"등록한 출처 {d['sources'][0]}개, 현재 수집 설정 {d['sources'][1]}개, 오류 {d['sources'][2]}개 · "+brief.missing(d),
             "별도 이력":f"로그 분석 전체 {d['uploaded'][0]}건 · 경보 {d['uploaded'][1]}건 · 최근 저장 분석 {len(saved)}건 중 "
@@ -162,8 +162,9 @@ def _bound(scope,raw,now,choice,last,meaning):
     if parsed and last and last.get("case_ref") and "비슷" in raw:
         meaning.follow_up_context=True
     if selected.case_id and parsed:
-        if not re.search(r"비슷|비교|전날",raw):
+        if not last or not last.get("case_ref") or not re.search(r"비슷|비교|전날",raw):
             raise periods.Unclear("선택한 사건은 등록 시점 기록입니다. 날짜 분석은 Overview에서 같은 자료 구분으로 시작하세요.")
+        meaning.follow_up_context=True
     if selected.case_id and not parsed and not (last and last.get("similar") and meaning.follow_up_context):
         return selected,None,None,None
     ui=periods.screen(selected,now) if not selected.case_id else None
@@ -195,6 +196,7 @@ def _bound(scope,raw,now,choice,last,meaning):
 
 
 def _safe_snapshot(db,owner,window,interval,now):
+    # Use one transaction for both periods, including the comparison alert count.
     d=brief.project(db,owner,window,now,interval=interval)
     if "case" in d:
         row=d["case"]
@@ -203,6 +205,10 @@ def _safe_snapshot(db,owner,window,interval,now):
         d["case"].update(note=bool(row["note"]),history=[None]*len(row["history"]))
     else:
         d["cases"]=[{k:r[k] for k in ("id","last_at","kind","status","severity")} for r in d["cases"][:300]]
+        d["previous_alerts"]=db.execute(
+            "SELECT count(*) FROM net_alerts WHERE nature=? AND last_at>=? AND last_at<?",
+            (d["nature"],d["previous_start"],d["previous_end"])).fetchone()[0]
+        d["pending_count"]=len(d["pending"])
         d["pending"]=d["pending"][:300]
     return d
 
@@ -227,7 +233,7 @@ def _numbers(d):
         return dict(evidence=d["case"]["proof"]["count"],links=len(d["case"]["linked"]))
     cur,prev=d["current"],d["previous"]
     return dict(events=cur["events"],failures=cur["failures"],previous_events=prev["events"],
-                previous_failures=prev["failures"],alerts=sum(d["levels"].values()),devices=d["inventory"][3],
+                previous_failures=prev["failures"],previous_alerts=d["previous_alerts"],alerts=sum(d["levels"].values()),devices=d["inventory"][3],
                 gaps=d["gaps"],tx=cur["tx"],rx=cur["rx"],minutes=cur["minutes"],delta=d["delta"],
                 failure_change=cur["failures"]-prev["failures"] if cur["events"] and prev["events"] else None)
 
@@ -242,20 +248,44 @@ def _compose(d,meaning,q,focus,reference,order):
         lead=data["사건"]
     else:
         lead=next((data[intent.TOPICS[k]] for k in meaning.requested_metrics if intent.TOPICS[k] in data),data["관측"])
+    if fmt=="prose" and meaning.intent=="metrics" and meaning.requested_detail_level=="plain" and "case" not in d:
+        if "failures" in meaning.requested_metrics:
+            f=metrics["failures"]
+            total=metrics["events"]
+            answer["text"]=f"로그 {total}건에서 인증 실패 {f}건을 확인했습니다." if total else brief.summary(d)
+            specified=re.search(r"(?<!\d)(\d+)\s*건",q)
+            if specified and int(specified[1])!=f:
+                answer["text"]+=" 질문에 적은 건수와 차이가 있습니다."
+        elif "incidents" in meaning.requested_metrics:
+            answer["text"]="관측 순서와 상태를 확인할 사건을 아래에 표시했습니다." if order else "선택한 기간에 등록된 사건이 없습니다."
+    if "case" not in d and meaning.requested_detail_level=="beginner" and fmt=="prose" and (
+            "failures" in meaning.requested_metrics and answer["focus"] in ("시간순","관측")):
+        answer["text"]=(f"저장된 활동 기록 {metrics['events']}건 중 인증 실패 {metrics['failures']}건을 찾았어요. "
+                        "로그인을 시도했지만 확인을 통과하지 못했다는 뜻이에요. 누가 시도했는지는 알 수 없어요.")
     if meaning.intent=="priority":
         high=d.get("levels",{}).get("high",0)
         if "case" not in d:
             lead=f"높은 중요도의 경보 {high}건입니다. 미종결 중요 사건은 아래 순서로 확인하세요." if order else f"높은 중요도의 경보 {high}건입니다. 표시 범위에서 추가 검토할 중요 사건은 없습니다."
             answer["text"]=lead
     if "case" not in d and (meaning.intent=="compare" or "비교" in q):
-        change=metrics["failure_change"]
-        compared=(f"비교 구간보다 인증 실패가 {change:+d}건 달라졌습니다." if change is not None else
-                  "어느 한쪽에 로그가 없어 차이를 계산할 수 없습니다.")
-        data["비교"]=compared
-        if fmt=="prose":
-            answer["text"]=lead+"\n"+compared
-        elif fmt=="table":
-            answer["rows"].append(["두 구간 차이",compared])
+        comparisons=[]
+        for key,label in (("failures","인증 실패"),("logs","관측 로그"),("alerts","경보")):
+            if key not in meaning.requested_metrics:
+                continue
+            field="events" if key=="logs" else key
+            current,prior=metrics[field],metrics["previous_"+field]
+            comparison=f"{label} · 현재 {current}건, 비교 {prior}건"
+            if not metrics["events"] or not metrics["previous_events"]:
+                comparison+=". 어느 한쪽에 로그가 없어 실제 증감은 판단할 수 없습니다."
+            else:
+                change=current-prior
+                comparison+=f" ({change:+d}건)" if change else " (동일)"
+            comparisons.append(comparison)
+        if comparisons:
+            if fmt=="prose":
+                answer["text"]="\n".join(comparisons)
+            if fmt=="table":
+                answer["rows"].extend(["두 구간 비교",line] for line in comparisons)
     if reference and "case" not in d:
         label=alerts.TYPES[reference["kind"]][0]
         count=sum(x["count"] for x in d["kinds"] if x["kind"]==reference["kind"])
@@ -263,6 +293,8 @@ def _compose(d,meaning,q,focus,reference,order):
         if not count and not d["current"]["events"]:
             lead+=" 로그가 없어 실제 발생 여부는 판단할 수 없습니다."
         lead+=" 유형이 같아도 같은 원인이나 동일 인물이라고 볼 수 없습니다."
+        if meaning.requested_detail_level=="beginner":
+            lead=f"앞서 본 것과 같은 종류의 알림이 {count}건 있었어요. 같은 사람이 한 일인지는 알 수 없어요."
         if fmt=="table":
             answer["rows"].insert(0,["선택한 사건과 비교",lead])
         elif fmt in ("prose","report"):
@@ -275,7 +307,7 @@ def _compose(d,meaning,q,focus,reference,order):
         answer.update(text="\n".join([lead.split(" · ")[0].splitlines()[0],answer["limitation"].split(" · ")[0],
                                         brief.advice(d).split(" → ")[0]]),rows=[],format="prose")
     if fmt=="chronology" and "failures" in meaning.requested_metrics and "case" not in d:
-        answer["text"]=("최근 인증 실패 최대 20건을 오래된 순서로 표시합니다.\n"+
+        answer["text"]=(f"인증 실패 {metrics['failures']}건 중 최근 {len(d['auth_failures'])}건을 오래된 순서로 표시합니다.\n"+
             "\n".join(brief.stamp(e["at"])+" · 인증 실패" for e in reversed(d["auth_failures"]))
             if d["auth_failures"] else "인증 실패 기록이 없습니다. 수집 범위를 확인하세요.")
     if fmt=="report":
@@ -307,9 +339,12 @@ async def analyze(job,sources,model,question,scope,history):
     try:
         if job.frozen:
             last=job.frozen
+            meaning.intent="explain"
             window,interval,reference=(last[k] for k in ("window","interval","case_ref"))
             meaning.requested_metrics=last["meaning"]["requested_metrics"]
             meaning.follow_up_context=True
+            if not any(re.search(pattern,raw) for _,pattern in intent.STYLES):
+                meaning.requested_detail_level=last["meaning"]["requested_detail_level"]
             source="snapshot"
         else:
             window,interval,reference,choices=_bound(scope,raw,now,job.period_choice,last,meaning)
@@ -345,7 +380,10 @@ async def analyze(job,sources,model,question,scope,history):
         same.insert(0,j.context)
     if external and has_data and not job.frozen and intent.semantic_needed(question):
         job.status="planning"
-        prior=previous if same and same[-1]["method"]=="openai" else None
+        # A confirmed comparison may move to another day. Pass only the previous
+        # enum choices, never earlier prose, identifiers, measurements or user notes.
+        prior=previous if last and history[-1].context.get("method")=="openai" and (
+            same or meaning.follow_up_context and reference) else None
         meaning=await job.measured(intent.semantic(model,question,meaning,prior))
         if meaning.clarification_required:
             return hold(job,"질문에서 확인할 대상을 특정하지 못했습니다. 원하는 지표를 지정하세요.",nature)
@@ -368,6 +406,7 @@ async def analyze(job,sources,model,question,scope,history):
     answer=_compose(d,meaning,raw,focus,reference,ordered)
     cards=facts(d)
     if interval:
+        cards["비교 경보"]=f"마지막 관측 기준 비교 구간 {d['previous_alerts']}건"
         cards["비교 구간"]=" ~ ".join(ranges["comparison_range"])+" 미만"
     if rows:
         cards["사건 순서"]=" / ".join(row["label"] for row in rows)
@@ -375,6 +414,10 @@ async def analyze(job,sources,model,question,scope,history):
         cards["비교 유형"]=alerts.TYPES[reference["kind"]][0]
     if answer["observations"].get("failure_change") is not None:
         cards["인증 실패 차이"]=f"{answer['observations']['failure_change']:+d}건"
+    if not case and d["current"]["events"] and d["previous"]["events"]:
+        cards["관측 수 차이"]=(
+            f"경보 {sum(d['levels'].values())-d['previous_alerts']:+d}건 · "
+            f"로그 {d['current']['events']-d['previous']['events']:+d}건")
     observation=brief.label(d)+"\n"+"\n".join(f"{k} · {v}" for k,v in cards.items())
     refs=[dict(area="cases",id=r["id"],label=r.get("label","사건 기록")) for r in ordered]
     if reference and not case and all(r["id"]!=reference["id"] for r in refs):
@@ -386,6 +429,8 @@ async def analyze(job,sources,model,question,scope,history):
     job.steps=[dict(name=KEY,origin="required",status="done" if has_data else "held",source="monitoring",
                     scope=brief.label(d),count=1 if case else d["current"]["events"],summary=observation,refs=refs,ms=job.timings["reading"])]
     job.status="writing"
+    if "case" not in d and not d["current"]["minutes"] and "traffic" in meaning.requested_metrics:
+        answer["limitation"]=brief.traffic(d)+" "+answer["limitation"]
     if not has_data:
         answer.update(text="선택한 기간에 자료가 없습니다. 로그 출처와 수집 상태를 확인하세요.",
                       possible="",rows=[],format="prose",missing=[KEY])
@@ -404,6 +449,12 @@ async def analyze(job,sources,model,question,scope,history):
             raise HTTPException(502,"UNVERIFIED_ANSWER")
         answer.update(generated)
     answer.update(period=brief.label(d),analysis_plan=plan.model_dump(),incidents=rows)
+    if not case:
+        answer["evidence_events"]=[{"at":brief.stamp(r["at"]),"id":r["id"]} for r in
+            (reversed(d["auth_failures"]) if "failures" in meaning.requested_metrics else d["logs"])]
+    else:
+        answer["evidence_events"]=[{"at":brief.stamp(r["at"]),"id":r["event"]}
+                                   for r in case["proof"]["events"] if "at" in r and "event" in r]
     if case:
         answer.update(case_id=case["id"],case_revision=case["revision"])
     else:

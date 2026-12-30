@@ -41,7 +41,7 @@ def test_duration(n,u):
     assert d==a and b==NOW+1
 
 
-@pytest.mark.parametrize("q",["12/17 경보","2월 30일","2027-01-01","17일","3일","요즘","어제와 그제",
+@pytest.mark.parametrize("q",["12/17 경보","오늘 9시","오늘과 17일 경보 비교","금요일","30분 전","어제 11:00","2월 30일","2027-01-01","17일","3일","요즘","어제와 그제",
                          "2026-12-19 ~ 2026-12-10","지난달 오늘","12월 1일부터","최근 72시간","최근 700일"])
 def test_unresolved(q):
     with pytest.raises(Unclear):
