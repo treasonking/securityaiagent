@@ -63,7 +63,7 @@ def series(db,a,b,nature):
     return data
 
 
-def project(db,owner,window,now=None):
+def project(db,owner,window,now=None,*,interval=None):
     """One transaction. Do not join event counts to many-to-many identities."""
     now=int(time.time()) if now is None else now
     if not db.in_transaction:
@@ -74,7 +74,7 @@ def project(db,owner,window,now=None):
         if c["nature"]!=nature:
             raise HTTPException(409,"사건 자료 종류가 다릅니다.")
         return dict(nature=nature,start=c["first_at"],end=c["last_at"]+1,case=c)
-    a,b,pa,pb=window.bounds(now)
+    a,b,pa,pb=interval.bounds if interval else window.bounds(now)
     current=series(db,a,b,nature)
     previous=series(db,pa,pb,nature)
     args=(nature,a,b)
