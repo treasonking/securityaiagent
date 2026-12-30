@@ -3,6 +3,7 @@ import { investigationRequest } from "./api";
 import { useAssistant } from "./Assistant";
 import { memo } from "./agent.js";
 import "./agent.css";
+import {interval,type Insight} from "./insights.js";
 
 type Observation = {
   label:string; path:string; line:number; fact:string; impact:string; action:string; level:string;
@@ -13,7 +14,7 @@ export type Step = {name:string;source?:string;scope?:string; origin?:"model"|"r
   refs?:{area:string;label:string;id:string|null}[]};
 export type Saved = {
   id:string; created_at?:string; method:string; status:string; steps:Step[];
-  answer:null|{period?:string;coverage?:string;possible?:string;recommendation?:string;format:string; text:string; rows:string[][]; limitation:string; hypothesis?:string;missing?:string[];warnings?:string[]; selected:string[]};
+  answer:null|Insight&{period?:string;coverage?:string;possible?:string;recommendation?:string;format:string; text:string; rows:string[][]; limitation:string; hypothesis?:string;missing?:string[];warnings?:string[]; selected:string[]};
 };
 export type Controls = {review:Review|null; regression:Check[]; saved:Saved[]};
 export const api = <T,>(path:string, body?:unknown) => investigationRequest<T>("/assistant/"+path,body);
@@ -32,7 +33,9 @@ export function Answer({job}:{job:Saved}){
   if(!a)return null;
   const external=job.method==="openai"&&job.status==="done";
   return <>
-    {a.period&&<><small>{a.period}</small>{!external&&<h3>관측한 사실</h3>}</>}
+    {a.period&&<><small>적용 · {a.period}</small>
+      {!!a.analysis_plan?.comparison_range.length&&<small className="v2-compare">비교 · {interval(a.analysis_plan.comparison_range)}</small>}
+      {a.analysis_plan?.source==="snapshot"&&<small>기존 근거로 다시 설명</small>}{!external&&<h3>관측한 사실</h3>}</>}
     {external&&<><h3>모델 해석</h3>
       {a.warnings?.map(note=><p role="note" className="agent-warning" key={note}>{note}</p>)}</>}
     {a.format==="table"?<table><tbody>{a.rows.map(([name,text],n)=>
@@ -43,11 +46,11 @@ export function Answer({job}:{job:Saved}){
     <small>확인 한계 · {a.limitation}</small>
     {external&&a.coverage&&<p>자료 범위 · {a.coverage}</p>}
     {a.recommendation&&<p><b>권장 확인사항</b> · {a.recommendation}</p>}
-    {external&&<section aria-label="인용한 관측">
-      <h3>저장 자료에서 확인한 근거</h3>
+    {external&&<details aria-label="인용한 관측">
+      <summary>저장 자료에서 확인한 근거</summary>
       {job.steps.filter(s=>a.selected.includes(s.name)).map(s=><p key={s.name}>{s.summary}</p>)}
       <small>합성 평가의 증명은 응답을 대조하는 표식입니다. 관측만으로 실제 피해나 정책 변경의 원인을 확인할 수 없습니다.</small>
-    </section>}
+    </details>}
   </>;
 }
 

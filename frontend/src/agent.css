@@ -34,3 +34,16 @@
 .lab-trial dl{font-size:14px}.lab-trial dl div{display:flex;justify-content:space-between}
 .lab-options button[aria-pressed=true]{background:#125646;color:white}
 .lab-inbox .ws-scroll{overflow-wrap:anywhere}
+
+.v2-compare,.v2-choices small{display:block;margin-top:3px;color:#46635b}
+.v2-compose{grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+.v2-compose select,.v2-question{padding:10px 6px;border:1px solid #bdcfc6;border-radius:8px;font:14px system-ui;background:white;color:#183f33}
+.v2-question{display:block;width:100%;margin:10px 0}
+.v2-choices{display:grid;gap:6px;margin:10px 0}
+.v2-choices button{text-align:left;white-space:normal}
+.v2-cases,.v2-events{max-height:145px;overflow:auto;font-size:13px;line-height:1.7}
+.v2-cases li{margin:4px 0}.v2-cases li button{font-size:12px;text-align:left}
+.v2-trials{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:10px}
+.v2-trials article{min-width:0;overflow-wrap:anywhere}
+.v2-trials pre{max-height:16rem;white-space:pre-wrap;overflow:auto}
+.agent-feed summary{margin:10px 0;cursor:pointer;color:#175b50;font-size:14px}

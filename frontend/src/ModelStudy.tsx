@@ -1,3 +1,4 @@
+import QualityReview from "./QualityReview";
 import {useState} from "react";
 import {useAssistant} from "./Assistant";
 
@@ -31,6 +32,7 @@ export default function ModelStudy(){
     </div>
     <button onClick={discover} disabled={!mode?.can_check||selecting}>계정의 모델 목록 확인</button>
     <p>목록 조회는 OpenAI에 계정 권한만 확인합니다. 모델을 선택하면 질문마다 외부 전송과 비용이 발생할 수 있습니다.</p>
+    <p>현재 선택 · {mode?.method==="openai"?mode.model:"오프라인"}</p><QualityReview/>
     <h3>모델 비교 기록</h3>
     <label>비교 JSON 열기<input type="file" accept=".json" onChange={e=>void read(e.target.files?.[0])}/></label>
     <small>파일을 이 화면에서만 읽습니다. 재생·대역의 시간과 성공률은 로컬 측정입니다.</small>
