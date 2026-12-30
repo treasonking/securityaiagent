@@ -122,9 +122,17 @@ def test_cost_and_unknown_rate():
 
 
 def test_metrics_follow_the_question(sample):
-    c,*_=sample
+    c,t,*_=sample
+    # populate creates a standalone alert in addition to the two cases made today.
+    # Independently count alert rows and incidents before asking the assistant.
+    with c.app.state.network.store.read() as db:
+        start_today=t-12*3600
+        assert db.execute("SELECT count(*) FROM net_alerts WHERE last_at>=?",(start_today,)).fetchone()[0]==3
+        assert db.execute("SELECT count(*) FROM net_alerts WHERE last_at<?",(start_today,)).fetchone()[0]==1
+        assert db.execute("SELECT count(*) FROM net_cases WHERE last_at>=?",(start_today,)).fetchone()[0]==2
     alert=start(c,"오늘과 어제의 경보 수를 비교해줘.")["answer"]
-    assert "경보 · 현재 2건, 비교 1건" in alert["text"]
+    assert "경보 · 현재 3건, 비교 1건" in alert["text"]
+    assert "판단할 수 없습니다" in alert["text"]
     assert "인증 실패" not in alert["text"]
     q=start(c,"오늘 인증 실패 기록 24건을 시간순으로 정리해줘.")
     evidence=q["answer"]["evidence_events"]
