@@ -122,6 +122,8 @@ def score(example,job,ids):
     text=ans.get("text","")
     if fmt=="table":
         form=form and len(ans.get("rows",[]))>=2 and not text
+    elif fmt=="report" and job.prompt.method=="records":
+        form=form and text.startswith("조사 보고서\n") and text.count("조사 보고서")==1 and "판단 한계" in text and "권장 확인" in text
     elif fmt=="three":
         form=form and len(text.splitlines())==3
     elif fmt=="sentence":

@@ -76,6 +76,8 @@ def test_ordered_conversation(sample):
         assert plan["selected_incident"]==a["id"] and plan["follow_up_context"]
         assert plan["time_range"]==other["answer"]["analysis_plan"]["time_range"]
         assert plan["output_format"]==fmt and plan["requested_detail_level"]=="beginner"
+        if fmt=="report":
+            assert j["answer"]["text"].count("조사 보고서")==1
 
 
 def test_distinct(sample):
@@ -134,6 +136,12 @@ def test_metrics_follow_the_question(sample):
     assert "경보 · 현재 3건, 비교 1건" in alert["text"]
     assert "판단할 수 없습니다" in alert["text"]
     assert "인증 실패" not in alert["text"]
+    device=start(c,"등록된 기기 목록에 변화가 있었니?")["answer"]
+    assert "등록 1대" in device["text"] and "인증 실패" not in device["text"]
+    assert "송수신" not in start(c,"최근 12시간 로그 건수")["answer"]["text"]
+    start(c,"오늘 사건 목록")
+    proof=start(c,"첫 번째 사건의 근거만 알려줘.")["answer"]
+    assert not proof["possible"] and not proof["recommendation"] and "근거 시각" in proof["text"]
     q=start(c,"오늘 인증 실패 기록 24건을 시간순으로 정리해줘.")
     evidence=q["answer"]["evidence_events"]
     assert len(evidence)==3 and [e["at"] for e in evidence]==sorted(e["at"] for e in evidence)

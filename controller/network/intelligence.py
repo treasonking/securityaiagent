@@ -40,7 +40,7 @@ def facts(d):
 def explain_local(d,question,style,previous):
     data=facts(d)
     limits=("등록 당시의 경보 사본으로 실제 영향과 인과관계를 확인할 수 없습니다." if "case" in d else brief.missing(d))
-    pick=next((k for k,pattern in (("송수신","트래픽|송수신|송신량"),("장비","장비|메모"),("수집","누락|수집|판단할 수 없"),
+    pick=next((k for k,pattern in (("송수신","트래픽|송수신|송신량"),("장비","장비|기기|자산|메모"),("수집","누락|수집|판단할 수 없"),
                  ("경보","반복|우선순위|사건|경보"),("시간순","시간순|타임라인"),("별도 이력","저장|분석 이력"))
                if k in data and re.search(pattern,question)),None)
     if pick is None and "사건" in data and "메모" in question:
@@ -258,8 +258,13 @@ def _compose(d,meaning,q,focus,reference,order):
                 answer["text"]+=" 질문에 적은 건수와 차이가 있습니다."
         elif "incidents" in meaning.requested_metrics:
             answer["text"]="관측 순서와 상태를 확인할 사건을 아래에 표시했습니다." if order else "선택한 기간에 등록된 사건이 없습니다."
+        elif meaning.requested_metrics==["logs"] and re.search(r"건수|몇\s*건|몇\s*개|개수",q):
+            answer["text"]=brief.summary(d)
+        elif meaning.requested_metrics==["devices"]:
+            answer["text"]=data["장비"]
     if "case" not in d and meaning.requested_detail_level=="beginner" and fmt=="prose" and (
-            "failures" in meaning.requested_metrics and answer["focus"] in ("시간순","관측")):
+            "failures" in meaning.requested_metrics and "alerts" not in meaning.requested_metrics
+            and answer["focus"] in ("시간순","관측")):
         answer["text"]=(f"저장된 활동 기록 {metrics['events']}건 중 인증 실패 {metrics['failures']}건을 찾았어요. "
                         "로그인을 시도했지만 확인을 통과하지 못했다는 뜻이에요. 누가 시도했는지는 알 수 없어요.")
     if meaning.intent=="priority":
@@ -298,11 +303,13 @@ def _compose(d,meaning,q,focus,reference,order):
         if fmt=="table":
             answer["rows"].insert(0,["선택한 사건과 비교",lead])
         elif fmt in ("prose","report"):
-            answer["text"]=("조사 보고서\n" if fmt=="report" else "")+lead+"\n"+answer["text"]
+            answer["text"]=lead+"\n"+answer["text"].removeprefix("조사 보고서\n")
     if meaning.intent=="causes" and fmt=="prose":
         answer["text"]="판단에 사용한 기록은 다음과 같습니다.\n"+lead+"\n관측된 순서와 변화만으로 원인을 확정할 수 없습니다."
-    if meaning.intent=="evidence":
-        answer.update(text=lead,possible="",recommendation="")
+    if meaning.intent=="evidence" or re.search("근거만|증거만",q):
+        if "case" in d and fmt=="prose":
+            lead=data["사건"]+"\n근거 시각 · "+data["시간순"]
+        answer.update(text=lead if fmt!="table" else "",possible="",recommendation="")
     if fmt=="three":
         answer.update(text="\n".join([lead.split(" · ")[0].splitlines()[0],answer["limitation"].split(" · ")[0],
                                         brief.advice(d).split(" → ")[0]]),rows=[],format="prose")
@@ -311,7 +318,8 @@ def _compose(d,meaning,q,focus,reference,order):
             "\n".join(brief.stamp(e["at"])+" · 인증 실패" for e in reversed(d["auth_failures"]))
             if d["auth_failures"] else "인증 실패 기록이 없습니다. 수집 범위를 확인하세요.")
     if fmt=="report":
-        answer["text"]+="\n판단 한계 · "+answer["limitation"]+"\n권장 확인 · "+brief.advice(d)
+        answer["text"]=("조사 보고서\n"+answer["text"].removeprefix("조사 보고서\n")+
+                        "\n판단 한계 · "+answer["limitation"]+"\n권장 확인 · "+brief.advice(d))
     answer.update(style=style,observations=metrics)
     return answer
 
