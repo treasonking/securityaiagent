@@ -99,3 +99,12 @@ def test_sdk_guard_before_transport(monkeypatch,tmp_path):
     assert len(seen)==budget.requests==1 and budget.stopped
     assert result["results"][0]["status"]=="done" and result["results"][1]["status"]=="failed"
     assert 0<budget.reserved_usd<1 and 720<budget.reserved_tokens<100000
+
+
+def test_distinguish_answers(sample):
+    c=sample[0]
+    answers=[start(c,q)["answer"] for q in ("무슨 일이 있었어?", "못 알아내는 부분도 짚어 줘.",
+             "로그인 실패 기록과 관련된 한계를 정리해 줘.", "오늘 경보 현황을 상세하게 설명해 봐.",
+             "오늘 로그가 한 건도 없었어?")]
+    assert len({a["text"] for a in answers})==5
+    assert all(a["observations"]==answers[0]["observations"] for a in answers)

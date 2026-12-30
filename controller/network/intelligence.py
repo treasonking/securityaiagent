@@ -288,7 +288,7 @@ def _compose(d,meaning,q,focus,reference,order):
             if claim and int(claim[1])!=metrics["alerts"]:
                 answer["text"]+=" 질문의 건수와 다릅니다."
         elif "incidents" in meaning.requested_metrics:
-            answer["text"]="관측 순서와 상태를 확인할 사건을 아래에 표시했습니다." if order else "선택한 기간에 등록된 사건이 없습니다."
+            answer["text"]=f"표시한 사건 {len(order)}건을 최근 관측부터 확인하세요. 첫 항목은 {order[0]['label']}입니다." if order else "선택한 기간에 등록된 사건이 없습니다."
         elif meaning.requested_metrics==["logs"] and re.search(r"건수|몇\s*건|몇\s*개|개수",q):
             answer["text"]=brief.summary(d)
         elif meaning.requested_metrics==["devices"]:
@@ -298,6 +298,16 @@ def _compose(d,meaning,q,focus,reference,order):
             and answer["focus"] in ("시간순","관측")):
         answer["text"]=(f"저장된 활동 기록 {metrics['events']}건 중 인증 실패 {metrics['failures']}건을 찾았어요. "
                         "로그인을 시도했지만 확인을 통과하지 못했다는 뜻이에요. 누가 시도했는지는 알 수 없어요.")
+    if "case" not in d and fmt=="prose":
+        if meaning.intent=="limits":
+            boundary=("누가 왜 재시도했는지, 계정 소유자가 맞는지는 인증 결과만으로 알 수 없습니다."
+                      if "failures" in meaning.requested_metrics else
+                      "수집되지 않은 시간과 출처에 대해서는 발생 여부를 판단할 수 없습니다.")
+            answer["text"]=boundary+"\n"+data["수집"]
+        elif meaning.intent=="metrics" and meaning.requested_metrics==["logs"] and re.search(r"없|한 건|[0-9]+건",q):
+            answer["text"]=brief.summary(d)+" 기록의 유무는 수집한 출처에 한정됩니다."
+        elif meaning.requested_detail_level=="detail" and "alerts" in meaning.requested_metrics:
+            answer["text"]="경보 유형별 건수와 최근 순서\n"+data["경보"]+"\n"+data["시간순"]+"\n"+data["수집"]
     if meaning.intent=="priority":
         high=d.get("levels",{}).get("high",0)
         if "case" not in d:
