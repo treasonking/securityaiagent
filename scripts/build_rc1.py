@@ -53,7 +53,30 @@ def package(staged, wheels, dest):
                     raise ValueError("Unexpected private material in " + name)
                 z.writestr(name, data)
                 sums[name] = sha256(data).hexdigest()
-            starter = b'@echo off\r\ncd /d "%~dp0"\r\npy -3.12 -I -X utf8 scripts\\preview_rc1.py\r\nif errorlevel 1 pause\r\n'
+            starter = (r"""@echo off
+setlocal
+cd /d "%~dp0" || exit /b 1
+set "MODE="
+if /I "%~1"=="--prepare" set "MODE=--prepare"
+set "PY=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
+if exist "%SystemRoot%\py.exe" (
+  "%SystemRoot%\py.exe" -3.12 -I -c "import tkinter" >nul 2>&1
+  if not errorlevel 1 goto registered
+)
+if not exist "%PY%" (
+  echo Install 64-bit Python 3.12 with the Windows launcher and Tk support.
+  goto failed
+)
+"%PY%" -I -X utf8 scripts\preview_rc1.py %MODE%
+goto finish
+:registered
+"%SystemRoot%\py.exe" -3.12 -I -X utf8 scripts\preview_rc1.py %MODE%
+:finish
+if not errorlevel 1 exit /b 0
+:failed
+if not defined MODE pause
+exit /b 1
+""").replace("\n", "\r\n").encode("ascii")
             z.writestr("Start-RC1.cmd", starter)
             sums["Start-RC1.cmd"] = sha256(starter).hexdigest()
             z.writestr("SHA256.json", json.dumps(sums, sort_keys=True, indent=2))

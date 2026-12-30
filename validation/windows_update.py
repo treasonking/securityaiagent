@@ -214,8 +214,8 @@ def verify(home, commit, wheels, archive=None):
         with zipfile.ZipFile(archive) as z:
             assert z.testzip() is None
             z.extractall(tree)
-        import sys
-        updater.command(sys.executable, "-I", "-X", "utf8", "scripts/preview_rc1.py", "--prepare", cwd=tree)
+        import os
+        updater.command(os.environ["COMSPEC"], "/d", "/c", "Start-RC1.cmd", "--prepare", cwd=tree)
         lifecycle(tree)
         assert content(database)==saved
         print("PASS ZIP verification, offline install and settings restoration")

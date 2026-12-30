@@ -22,7 +22,7 @@ def verify(root):
 
 
 def prepare():
-    if sys.version_info[:2] != (3, 12) or sys.platform != "win32":
+    if sys.version_info[:2] != (3, 12) or sys.platform != "win32" or sys.maxsize <= 2**32:
         raise SystemExit("Use Windows with 64-bit Python 3.12")
     manifest = verify(ROOT)
     env = ROOT / ".venv"
