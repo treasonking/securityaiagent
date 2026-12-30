@@ -240,7 +240,7 @@ def validate(result, payload, *, basis=()):
     return {**chosen, "format": result.format, "text": text, "rows": rows, "limitation": render(result.limitation)}
 
 
-async def explain(model, question, facts, turns, *, incident=False):
+async def explain(model, question, facts, turns, *, incident=False, analysis=None):
     """Bind model-selected sources separately from the prose. Keep raw values on evidence cards."""
     if not model:
         raise HTTPException(403, "OPENAI_CONFIGURATION")
@@ -249,6 +249,14 @@ async def explain(model, question, facts, turns, *, incident=False):
     schema = ComparisonTable if table else Explanation
     style = ("표의 각 행에 명확한 항목과 관측을 적는다." if table else
              "본문은 반드시 한 문장으로 쓴다." if sentence else "본문을 짧은 문단으로 작성한다.")
+    if analysis:
+        table=analysis["output_format"]=="table"
+        sentence=analysis["output_format"]=="sentence"
+        schema=ComparisonTable if table else Explanation
+        style=("표의 행별로 관측과 비교를 정리한다." if table else "반드시 한 문장으로 쓴다." if sentence else
+               "정확히 세 줄을 줄바꿈으로 구분한다." if analysis["output_format"]=="three" else
+               "분석 계획에서 지정한 형식과 난이도를 반영하고 실제 질문에 직접 답한다.")
+        style+=" 분석 계획의 기간은 서버가 정하며 facts에 표시된 기간이 우선한다. "+json.dumps(analysis,ensure_ascii=False)
     if incident:
         style += """기간 관측은 period_observation 하나만 인용한다. 실제 질문과 직전 같은 기간의 대화에 맞게
 쉬운 말, 기술적 깊이, 시간순 또는 보고서 구조를 조절한다. 저장된 사실만 요약한다.

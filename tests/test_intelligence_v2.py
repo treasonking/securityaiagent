@@ -1,0 +1,119 @@
+"""Exercise the authenticated desktop job API and strict SDK contract."""
+import time
+import pytest
+from tests.test_incident_intelligence import client,create,populate
+from tests.test_dialogue import assistant,mode,API
+from controller.network.usage import metrics
+from controller.network import intelligence
+from datetime import datetime
+
+S=dict(workspace=True,period=dict(period="today",nature="synthetic"))
+
+
+def start(c,text,sel=S,method="records",choice="ask",**kwargs):
+    r=c.post(API+"/agent/start",json=dict(selection=sel,prompt=dict(question=text,method=method),
+                                          period_choice=choice,**kwargs))
+    if r.status_code!=200:
+        return r
+    key=r.json()["id"]
+    for _ in range(500):
+        item=c.get(API+"/agent/jobs/"+key).raise_for_status().json()
+        if item["status"] not in ("planning","reading","writing"):
+            return item
+        time.sleep(.02)
+    pytest.fail("timeout")
+
+
+@pytest.fixture
+def sample(client,monkeypatch):
+    t=int(datetime(2026,12,30,12,0).timestamp())
+    monkeypatch.setattr(intelligence,"local_now",lambda:t)
+    populate(client.app.state.network.store,t)
+    a=create(client,t-90,kind="auth_success")
+    b=create(client,t-60,kind="new_asset")
+    old=create(client,t-86450,kind="auth_success")
+    return client,t,a,b,old
+
+
+def test_conflict_and_snapshot(sample):
+    c,t,a,b,old=sample
+    q="어제 발생한 사건을 알려줘"
+    blocked=start(c,q)
+    assert blocked["status"]=="held" and not blocked["steps"] and blocked["answer"]["choices"]
+    screen=start(c,q,choice="screen")
+    by_question=start(c,q,choice="question")
+    assert screen["answer"]["incidents"][0]["id"]==b["id"]
+    assert by_question["answer"]["incidents"][0]["id"]==old["id"]
+    create(c,t-4)
+    again=start(c,"같은 근거로 쉽게 설명해줘",rephrase=screen["id"])
+    assert again["answer"]["observations"]==screen["answer"]["observations"]
+    assert again["answer"]["incidents"]==screen["answer"]["incidents"]
+    assert again["answer"]["analysis_plan"]["source"]=="snapshot"
+    actual=dict(workspace=True,period=dict(period="today",nature="actual"))
+    assert start(c,"설명해줘",actual,rephrase=again["id"]).status_code==409
+    assert start(c,"실제 자료로 전환해줘")["answer"]["clarification_required"]
+    assert c.post(API+"/agent/reset",json={"selection":S}).json()==[]
+    assert start(c,"첫 번째 사건을 설명해줘")["status"]=="held"
+    assert start(c,"설명해줘",rephrase=screen["id"]).status_code==404
+
+
+def test_ordered_conversation(sample):
+    c,t,a,b,old=sample
+    assert start(c,"오늘 어떤 일이 있었어?")["answer"]["incidents"][0]["id"]==b["id"]
+    important=start(c,"그중에서 중요한 것만 알려줘.")
+    assert [r["id"] for r in important["answer"]["incidents"]]==[a["id"]]
+    create(c,t-1)
+    selected=start(c,"첫 번째 사건을 자세히 설명해줘.")
+    assert selected["answer"]["case_id"]==a["id"]
+    other=start(c,"어제도 비슷한 일이 있었어?",choice="question")
+    assert other["answer"]["incidents"][0]["id"]==old["id"]
+    for q,fmt in [("그걸 일반인도 이해하게 설명해줘.","prose"),("지금까지 내용을 표로 정리해줘.","table"),
+                  ("보고서로 만들어줘.","report")]:
+        j=start(c,q)
+        plan=j["answer"]["analysis_plan"]
+        assert plan["selected_incident"]==a["id"] and plan["follow_up_context"]
+        assert plan["time_range"]==other["answer"]["analysis_plan"]["time_range"]
+        assert plan["output_format"]==fmt and plan["requested_detail_level"]=="beginner"
+
+
+def test_distinct(sample):
+    c=sample[0]
+    qs=["설명해줘","쉽게 설명해줘","전문가 수준으로 설명해줘","왜 그렇게 판단했어?","근거만 알려줘","세 줄로 요약해줘"]
+    answers=[start(c,q)["answer"] for q in qs]
+    assert len({r["text"] for r in answers})==6
+    assert len(answers[-1]["text"].splitlines())==3 and not answers[-2]["possible"]
+
+
+def test_planner_sdk_and_no_authority(assistant,monkeypatch):
+    c,_,log=assistant
+    populate(c.app.state.network.store,int(time.time()))
+    mode(c)
+    selection=dict(workspace=True,period=dict(period="week",nature="synthetic"))
+    def completion(p):
+        if "hints" in p:
+            return dict(p["hints"],intent="compare",requested_metrics=["incidents","failures"])
+        return dict(text="실습 자료에서 로그인 실패를 관측했습니다.",rows=[],references=p["references"],
+                    basis=list(p["facts"]),limitation="직접적인 영향은 알 수 없습니다.")
+    monkeypatch.setattr("validation.dialogue_double.completion",completion)
+    job=start(c,"로그와 장비를 함께 대조해줘.",selection,method="openai")
+    assert job["status"]=="done" and job["usage"]["requests"]==2
+    plan=job["answer"]["analysis_plan"]
+    assert plan["source"]=="model" and plan["requested_metrics"]==["incidents","failures"]
+    assert job["metrics"]["total_tokens"]==4
+    assert "PRIVATE_" not in str(log) and "SECRET_TEXT" not in str(log)
+    assert "hints" in log[0] and "facts" in log[1]
+    prior=len(log)
+    result=start(c,"오늘 알려줘",selection,method="openai")
+    assert result["status"]=="held" and len(log)==prior
+    monkeypatch.setattr("validation.dialogue_double.completion",lambda p:dict(completion(p),sql="disallowed"))
+    job=start(c,"자료를 함께 비교해줘",selection,method="openai")
+    assert job["status"]=="failed" and job["answer"] is None and not job["steps"]
+    assert c.get(API+"/mode").json()["method"]=="openai"
+
+
+def test_cost_and_unknown_rate():
+    args=dict(input_tokens=1000000,output_tokens=1000000)
+    assert metrics("gpt-4.1-mini",args,9)["estimated_usd"]==2
+    assert metrics("gpt-5.4-mini",args,9)["estimated_usd"]==5.25
+    assert metrics("test",args,9)["estimated_usd"] is None
+    assert metrics("gpt-4.1-mini",args,9,True)["estimated_usd"] is None

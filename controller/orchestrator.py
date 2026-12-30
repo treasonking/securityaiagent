@@ -7,6 +7,8 @@ import secrets
 import time
 
 from fastapi import Depends, HTTPException, Request
+from typing import Literal
+from controller.network.usage import metrics
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from controller.analysis_scope import provenance, requirements
@@ -68,6 +70,8 @@ class Scope(BaseModel):
 
 class Start(Scope):
     prompt: Question
+    period_choice: Literal["screen","question","ask"]="screen"
+    rephrase: str | None = Field(None,pattern=r"^[a-f0-9]{32}$")
 
 
 @dataclass
@@ -87,10 +91,17 @@ class Job:
     required: list = field(default_factory=list)
     timings: dict = field(default_factory=dict)
 
+    period_choice: str = "screen"
+    frozen: dict | None = None
+    snapshot: dict | None = None
+    model_name: str | None = None
+    elapsed: float = 0
+
     def public(self):
         return dict(id=self.id, question=self.prompt.question, method=self.prompt.method,
                     status=self.status, plans=self.plans, steps=self.steps, usage=self.usage,
                     answer=self.answer, error=self.error, saved=self.saved,
+                    metrics=metrics(self.model_name,self.usage,self.elapsed,bool(self.error or self.status=="cancelled")),
                     required=self.required, timings=self.timings)
 
     def cancel(self):
@@ -116,6 +127,9 @@ class Job:
                 self.usage[key] += usage.get(key) or 0
 
     async def run(self, sources, model, history):
+        started=time.perf_counter()
+        if self.prompt.method=="openai":
+            self.model_name=getattr(model,"name",model)
         try:
             async with asyncio.timeout(105):
                 await self.investigate(sources, model, history)
@@ -129,6 +143,7 @@ class Job:
         except Exception:
             self.error = "UNVERIFIED_RESULT"
         finally:
+            self.elapsed=(time.perf_counter()-started)*1000
             if self.error:
                 self.status = "failed"
                 for step in self.steps:
@@ -153,9 +168,8 @@ class Job:
                 ids.extend(await asyncio.to_thread(sources.network.identifiers))
             question = llm.sanitize(question, ids)
             question = re.sub(r"\S*[/\\]\S*|[\w.-]+\.(?:py|js|ts|json|ya?ml)\b", "[비식별]", question)
-        window = intelligence.choose(s, question, history)
-        if window and sources.network:
-            await intelligence.analyze(self, sources, model, question, window, history)
+        if sources.network and intelligence.routes(s,self.prompt.question,history,self.frozen):
+            await intelligence.analyze(self, sources, model, question, s, history)
             return
         turns = [h for h in turns if not h.get("period")]
         facts, results = {}, {}
@@ -335,6 +349,12 @@ def attach(router, service, owner, write_owner):
         prior = [j for j in workspace.matching(scope) if j.status in ("done", "held")]
         sources = Sources(service, user, monitoring.focus(scope.selection, cmd.prompt.question), workspace.review)
         job = Job(scope, cmd.prompt)
+        job.period_choice=cmd.period_choice
+        if cmd.rephrase:
+            prior_job=workspace.lookup(cmd.rephrase)
+            if not any(x is prior_job for x in prior) or prior_job.scope!=scope or prior_job.status!="done" or not prior_job.snapshot:
+                raise HTTPException(409,"STALE_EVIDENCE")
+            job.frozen=prior_job.snapshot
         workspace.jobs[job.id] = job
         if len(workspace.jobs) > 24:
             workspace.jobs.popitem(last=False)

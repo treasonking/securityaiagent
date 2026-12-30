@@ -51,7 +51,7 @@ def intercept(log):
         assert body["store"] is False and body["tools"] == []
         assert body["text"]["format"]["strict"] is True
         payload = json.loads(body["input"][0]["content"])
-        assert body["max_output_tokens"] == (192 if "available" in payload else 720)
+        assert body["max_output_tokens"] == (192 if "available" in payload else 240 if "hints" in payload else 720)
         log.append(payload)
         if payload["question"] == "한도 오류":
             return httpx.Response(429, json={"error": {"message": "internal provider detail"}})
