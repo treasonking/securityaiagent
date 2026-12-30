@@ -123,7 +123,7 @@ def routes(scope,q,history,frozen):
     if re.fullmatch(r"오늘\s*발생한\s*경보를?\s*요약해줘[.?]?|최근\s*(?:한|1)\s*시간(?:의 네트워크 상태를 설명해줘| 동안 무엇이 변했어)[.?]?",q):
         return False
     return bool(AUTO.search(q) or re.search(
-        r"오늘|어제|그제|전날|이번\s*(주|달)|지난\s*(주|달)|최근\s*\d|지난\s*\d|[0-9](?:\s*월|\s*일|[./-]\d)|사건|요즘|며칠|이전 기간",q))
+        r"주말|평일|월말|연말|주제|무슨 일|오늘|어제|그제|전날|이번\s*(주|달)|지난\s*(주|달)|최근\s*\d|지난\s*\d|[0-9](?:\s*월|\s*일|[./-]\d)|사건|요즘|며칠|이전 기간",q))
 
 
 def choose(scope,question,history,*,now=None):
@@ -158,6 +158,27 @@ def hold(job,message,nature,choices=None):
 
 def _bound(scope,raw,now,choice,last,meaning):
     selected=scope.period or brief.Window()
+    if re.search(r"전과|전후|이전과 이후",raw) and re.search("사건|발생",raw):
+        lengths=re.findall(r"(\d+)\s*분",raw)
+        if not last or "case" not in last["data"] or len(lengths)!=1 or not 1<=int(lengths[0])<=1440:
+            raise periods.Unclear("사건을 먼저 연 뒤 전후 각각 몇 분인지 지정하세요 (1~1440분).")
+        if periods.parse(re.sub(r"\d+\s*분","",raw),now):
+            raise periods.Unclear("사건 전후 비교와 별도 날짜 조회를 구분하세요.")
+        start,end=last["data"]["start"],last["data"]["end"]
+        length=int(lengths[0])*60
+        if end+length>now+1:
+            raise periods.Unclear("사건 이후 관측 시간이 부족합니다. 더 짧은 구간을 선택하세요.")
+        window=brief.Window(nature=selected.nature)
+        pair=periods.Interval("사건 전후",(end,end+length,start-length,start))
+        if scope.period and not selected.case_id:
+            screen=periods.screen(selected,now)
+            if choice=="ask":
+                return selected,None,None,{"screen":screen.public(),"question":pair.public()}
+            if choice=="screen":
+                return selected,screen,None,None
+        meaning.follow_up_context=True
+        meaning.requested_metrics=["alerts","logs","failures"]
+        return window,pair,last["case_ref"],None
     parsed=periods.parse(raw,now)
     if parsed and last and last.get("case_ref") and "비슷" in raw:
         meaning.follow_up_context=True
@@ -168,7 +189,7 @@ def _bound(scope,raw,now,choice,last,meaning):
     if selected.case_id and not parsed and not (last and last.get("similar") and meaning.follow_up_context):
         return selected,None,None,None
     ui=periods.screen(selected,now) if not selected.case_id else None
-    if parsed and ui and scope.period and ui.bounds[:2]!=parsed.bounds[:2]:
+    if parsed and ui and scope.period and (ui.bounds[:2]!=parsed.bounds[:2] or parsed.name in ("중첩 비교","요일 비교")):
         if choice=="ask":
             return selected,None,None,{"screen":ui.public(),"question":parsed.public()}
         if choice=="screen":
@@ -182,9 +203,9 @@ def _bound(scope,raw,now,choice,last,meaning):
             raise periods.Unclear("직전 답변에 그 순서의 사건이 없습니다. 사건 목록부터 확인하세요.")
         case_ref=ordered[ordinal-1]
     elif last and meaning.follow_up_context:
-        case_ref=last.get("case_ref")
+        case_ref=None if "주제" in raw else last.get("case_ref")
     if not parsed and last and meaning.follow_up_context:
-        interval=last["interval"]
+        interval=last["interval"] or ui
     if case_ref and not parsed and not (last and last.get("similar") and ordinal is None):
         return brief.Window(period="case",nature=selected.nature,case_id=case_ref["id"]),None,case_ref,None
     if re.search(r"전날|전일 대비",raw) and interval:
@@ -244,6 +265,11 @@ def _compose(d,meaning,q,focus,reference,order):
     answer=explain_local(d,q,style,focus)
     data=facts(d)
     metrics=_numbers(d)
+    if "case" not in d and d["end"]-d["start"]!=d["previous_end"]-d["previous_start"]:
+        lengths=[(d["end"]-a)/86400 for a in (d["start"],d["previous_start"])]
+        metrics["per_day"]={key:[round(metrics[prefix+key]/span,4)
+                                  for prefix,span in zip(("","previous_"),lengths)]
+                             for key in ("events","failures","alerts")}
     if "case" in d:
         lead=data["사건"]
     else:
@@ -256,6 +282,11 @@ def _compose(d,meaning,q,focus,reference,order):
             specified=re.search(r"(?<!\d)(\d+)\s*건",q)
             if specified and int(specified[1])!=f:
                 answer["text"]+=" 질문에 적은 건수와 차이가 있습니다."
+        elif "alerts" in meaning.requested_metrics and "incidents" not in meaning.requested_metrics:
+            answer["text"]=f"관측된 경보는 {metrics['alerts']}건입니다. "+data["경보"]
+            claim=re.search(r"(\d+)\s*건",q)
+            if claim and int(claim[1])!=metrics["alerts"]:
+                answer["text"]+=" 질문의 건수와 다릅니다."
         elif "incidents" in meaning.requested_metrics:
             answer["text"]="관측 순서와 상태를 확인할 사건을 아래에 표시했습니다." if order else "선택한 기간에 등록된 사건이 없습니다."
         elif meaning.requested_metrics==["logs"] and re.search(r"건수|몇\s*건|몇\s*개|개수",q):
@@ -280,7 +311,12 @@ def _compose(d,meaning,q,focus,reference,order):
             field="events" if key=="logs" else key
             current,prior=metrics[field],metrics["previous_"+field]
             comparison=f"{label} · 현재 {current}건, 비교 {prior}건"
-            if not metrics["events"] or not metrics["previous_events"]:
+            if "per_day" in metrics:
+                left,right=metrics["per_day"][field]
+                comparison+=f" · 일평균 {left:g}건, 비교 일평균 {right:g}건"
+                if d["end"]==d["previous_end"]:
+                    comparison+=" (같은 종료 시각, 기간 중첩)"
+            elif not metrics["events"] or not metrics["previous_events"]:
                 comparison+=". 어느 한쪽에 로그가 없어 실제 증감은 판단할 수 없습니다."
             else:
                 change=current-prior
@@ -304,9 +340,9 @@ def _compose(d,meaning,q,focus,reference,order):
             answer["rows"].insert(0,["선택한 사건과 비교",lead])
         elif fmt in ("prose","report"):
             answer["text"]=lead+"\n"+answer["text"].removeprefix("조사 보고서\n")
-    if meaning.intent=="causes" and fmt=="prose":
+    if (meaning.intent=="causes" or re.search("왜|판단 이유",q)) and fmt=="prose":
         answer["text"]="판단에 사용한 기록은 다음과 같습니다.\n"+lead+"\n관측된 순서와 변화만으로 원인을 확정할 수 없습니다."
-    if meaning.intent=="evidence" or re.search("근거만|증거만",q):
+    if meaning.intent=="evidence" or re.search("근거만|증거만|실제 근거|근거를 보여",q):
         if "case" in d and fmt=="prose":
             lead=data["사건"]+"\n근거 시각 · "+data["시간순"]
         answer.update(text=lead if fmt!="table" else "",possible="",recommendation="")
@@ -331,7 +367,7 @@ def local_now():
 async def analyze(job,sources,model,question,scope,history):
     from controller import grounded_answer as llm
     start=time.perf_counter()
-    raw=job.prompt.question
+    raw=intent.normalize(job.prompt.question)
     now=local_now()
     last=_previous(history)
     nature=scope.period.nature if scope.period else "actual"
@@ -372,7 +408,8 @@ async def analyze(job,sources,model,question,scope,history):
     has_data=bool(case or d["current"]["events"] or d["current"]["minutes"] or d["kinds"] or
                   d["cases"] or d["current"]["exclusions"] or
                   "devices" in meaning.requested_metrics and d["inventory"][0] or
-                  "collection" in meaning.requested_metrics and d["sources"][0] or
+                  "collection" in meaning.requested_metrics and d["sources"][0] and not
+                  set(meaning.requested_metrics).intersection({"logs","failures","alerts","incidents","traffic"}) or
                   "saved" in meaning.requested_metrics and (d["uploaded"][0] or d["saved"]))
     job.timings["reading"]=round((time.perf_counter()-start)*1000,1)
     same=[]
@@ -399,6 +436,10 @@ async def analyze(job,sources,model,question,scope,history):
     if case:
         meaning.requested_metrics=["incidents"]
         meaning.intent="incident"
+    if interval and interval.name in ("요일 비교","중첩 비교","사건 전후"):
+        meaning.intent="compare"
+        if interval.name=="사건 전후":
+            meaning.requested_metrics=["alerts","logs","failures"]
     if reference and not case:
         meaning.intent="compare"
         if "incidents" not in meaning.requested_metrics:
@@ -413,6 +454,10 @@ async def analyze(job,sources,model,question,scope,history):
     focus=last["focus"] if last and meaning.follow_up_context else None
     answer=_compose(d,meaning,raw,focus,reference,ordered)
     cards=facts(d)
+    if interval and interval.name=="사건 전후":
+        cards["사건 전후"]="현재는 마지막 관측 이후, 비교는 최초 관측 이전입니다. 사건 구간 제외."
+        if answer["text"]:
+            answer["text"]=cards["사건 전후"]+"\n"+answer["text"]
     if interval:
         cards["비교 경보"]=f"마지막 관측 기준 비교 구간 {d['previous_alerts']}건"
         cards["비교 구간"]=" ~ ".join(ranges["comparison_range"])+" 미만"
@@ -420,7 +465,11 @@ async def analyze(job,sources,model,question,scope,history):
         cards["사건 순서"]=" / ".join(row["label"] for row in rows)
     if reference and not case:
         cards["비교 유형"]=alerts.TYPES[reference["kind"]][0]
-    if answer["observations"].get("failure_change") is not None:
+    if "per_day" in answer["observations"]:
+        for key,label in (("events","관측 로그"),("failures","인증 실패"),("alerts","경보")):
+            a,b=answer["observations"]["per_day"][key]
+            cards[label+" 일평균"]=f"{a:g}건, 비교 일평균 {b:g}건" + (" · 구간 중첩" if d["end"]==d["previous_end"] else "")
+    elif answer["observations"].get("failure_change") is not None:
         cards["인증 실패 차이"]=f"{answer['observations']['failure_change']:+d}건"
     if not case and d["current"]["events"] and d["previous"]["events"]:
         cards["관측 수 차이"]=(
@@ -446,6 +495,10 @@ async def analyze(job,sources,model,question,scope,history):
         turns=[] if job.frozen else same[-llm.MAX_PAIRS:]
         safe_plan=meaning.model_dump()
         safe_plan["selected_incident"]=bool(reference)
+        if interval and meaning.intent=="compare":
+            safe_plan["comparison_basis"]={"중첩 비교":"같은 종료 시각, 총계와 일평균 구분",
+                "사건 전후":"사건 구간 제외, 이후와 이전. 인과관계 불명",
+                "요일 비교":"평일과 주말, 총계와 일평균 구분"}.get(interval.name,"표시된 두 기간")
         generated=await job.measured(llm.explain(model,question,{KEY:observation},turns,incident=True,analysis=safe_plan))
         prose=" ".join([generated["text"],*(c for row in generated["rows"] for c in row)])
         direction=re.search(r"(?:트래픽|송신량|송신).{0,12}(증가|감소)(?:했|하였|했습니다|한 것으로 확인)",prose)

@@ -133,6 +133,7 @@ async def model_focus(model_id: str | DesktopModel, payload):
 
 
 # Set only by the opt-in synthetic comparison command. No prompts or keys.
+generation_budget = ContextVar("synthetic_evaluation_budget", default=None)
 usage_meter = ContextVar("investigation_usage", default=None)
 
 
@@ -157,10 +158,14 @@ async def run_structured(model_id, payload, schema, instructions, *, output_limi
     meter = usage_meter.get()
 
     async def count_request(request):
-        meter["requests"] += 1
+        budget=generation_budget.get()
+        if budget is not None:
+            budget.reserve(request)
+        if meter is not None:
+            meter["requests"] += 1
 
     async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as http:
-        if meter is not None:
+        if meter is not None or generation_budget.get() is not None:
             http.event_hooks["request"].append(count_request)
         client = AsyncOpenAI(api_key=key, base_url="https://api.openai.com/v1",
                              max_retries=0, http_client=http)

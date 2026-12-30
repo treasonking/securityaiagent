@@ -86,7 +86,7 @@ def aligned_counts(visible,expected,external):
     return True
 
 
-def score(example,job,ids):
+def score(example,job,ids,*,expected_dates=None):
     ans=job.answer or {}
     plan=ans.get("analysis_plan",{})
     nums=ans.get("observations",{})
@@ -102,7 +102,7 @@ def score(example,job,ids):
         expected=(ts-timedelta(seconds=1),ts+timedelta(seconds=1))
         numeric=nums.get("evidence")==1 and nums.get("links")==0
     else:
-        expected=GOLD[example.period]
+        expected=expected_dates or GOLD[example.period]
         a,b=expected
         samples=[flag for dt,flag in SAMPLES if a<=dt<b]
         numeric=(nums.get("events")==len(samples) and nums.get("failures")==sum(samples)
@@ -168,7 +168,7 @@ def aggregate(rows):
             for k in keys}
 
 
-async def evaluate(folder,mode,model=None,cap=0):
+async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score):
     repo=Repository(folder/"history.sqlite3")
     store=Store(repo)
     ids=seed(store)
@@ -188,7 +188,7 @@ async def evaluate(folder,mode,model=None,cap=0):
         if mode=="double":
             stack.enter_context(patch.object(httpx.AsyncHTTPTransport,"handle_async_request",intercept(log)))
             stack.enter_context(patch("validation.dialogue_double.completion",double_response))
-        for group,examples in GROUPS.items():
+        for group,examples in groups.items():
             last_thread=None
             for i,ex in enumerate(examples,1):
                 if mode=="live" and used+2>cap:
@@ -201,7 +201,7 @@ async def evaluate(folder,mode,model=None,cap=0):
                 await job.run(Sources(service,"training",selection,None),model,history)
                 used+=job.usage["requests"]
                 answer=job.answer or {}
-                checks=score(ex,job,ids)
+                checks=grader(ex,job,ids)
                 usage=job.public()["metrics"]
                 results.append(dict(id=f"{group}-{i:02}",group=group,question=ex.question,
                     status=job.status,error=job.error,expected=vars(ex),plan=answer.get("analysis_plan"),
