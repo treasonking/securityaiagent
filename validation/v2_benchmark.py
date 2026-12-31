@@ -60,6 +60,10 @@ def seed(store):
             ts=int(at.timestamp())
             alert=alerts.raise_alert(db,kind,name,name,ts-1,ts,ts,observed="synthetic",criteria="observed",
                           plain="sample",nature="synthetic",evidence=[dict(at=ts,event=i,text="local")])
+            # Synthetic IDs must be reproducible across models and separate runs.
+            stable=f"alr_{i:016x}"
+            db.execute("UPDATE net_alerts SET id=? WHERE id=?", (stable, alert))
+            alert=stable
             key=f"inc_{i:016x}"
             ids[name]=key
             proof=json.dumps(dict(count=1,repeats=1,status="open",events=[dict(event=i,at=ts)]))
@@ -168,13 +172,14 @@ def aggregate(rows):
             for k in keys}
 
 
-async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score):
+async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score,
+                   on_result=None, source_numbers=None):
     repo=Repository(folder/"history.sqlite3")
     store=Store(repo)
     ids=seed(store)
     network=SimpleNamespace(store=store,monitor=None)
     if mode=="double":
-        model=DesktopModel("sdk-double",lambda:"synthetic-no-network")
+        model=DesktopModel(getattr(model,"name","sdk-double"),lambda:"synthetic-no-network")
     if mode=="live" and (model is None or cap<1):
         raise ValueError("live budget and explicit model required")
     service=Dialogues(repo,model,folder,3600,network)
@@ -192,7 +197,7 @@ async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score):
             last_thread=None
             for i,ex in enumerate(examples,1):
                 if mode=="live" and used+2>cap:
-                    break
+                    return summarize(mode,model,used,results)
                 if not ex.thread or ex.thread!=last_thread:
                     history=[]
                 last_thread=ex.thread
@@ -203,12 +208,29 @@ async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score):
                 answer=job.answer or {}
                 checks=grader(ex,job,ids)
                 usage=job.public()["metrics"]
-                results.append(dict(id=f"{group}-{i:02}",group=group,question=ex.question,
+                number=source_numbers[group][i-1] if source_numbers else i
+                # Only the fixed synthetic question bank reaches this runner. Keep typed
+                # evidence pointers, never source records, filenames or model envelopes.
+                evidence=dict(selected=answer.get("selected",[]),
+                              events=answer.get("evidence_events",[]),
+                              refs=[dict(area=r["area"],id=r["id"]) for step in job.steps
+                                    for r in step.get("refs",[])])
+                results.append(dict(id=f"{group}-{number:02}",group=group,question=ex.question,
+                    # Preserve the exact scrubbed question retained by a verified external turn.
+                    model_question=(job.context.get("context",{}).get("question")
+                                    if answer.get("model") else None),
+                    evidence=evidence,requests=job.usage["requests"],
+                    warnings=answer.get("warnings",[]),hypothesis=answer.get("hypothesis"),
+                    total_tokens=usage["total_tokens"] if mode=="live" and job.usage["requests"] and
+                                 usage["estimated_usd"] is not None else None,
+                    author=mode if mode=="offline" or answer.get("model") else "server",
                     status=job.status,error=job.error,expected=vars(ex),plan=answer.get("analysis_plan"),
                     observations=answer.get("observations",{}),text=answer.get("text",""),rows=answer.get("rows",[]),
                     limitation=answer.get("limitation"),checks=checks,passed=False not in checks.values(),
                     elapsed_ms=usage["elapsed_ms"],usage=job.usage if mode=="live" else None,
                     cost=usage["estimated_usd"] if mode=="live" else None))
+                if on_result:
+                    on_result(results[-1])
                 if job.status=="done":
                     history.append(job)
                 if mode=="live" and job.status=="failed":

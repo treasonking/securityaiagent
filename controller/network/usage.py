@@ -1,6 +1,6 @@
 """Standard USD per million tokens, uncached estimate. See docs/ai_intelligence_v2.md."""
 RATES={"gpt-4.1-mini":(0.4,1.6),"gpt-5.4-mini":(0.75,4.50)}
-CHECKED="2026-12-30"
+CHECKED="2026-12-31"
 
 
 def metrics(name, usage, elapsed_ms, failed=False):
