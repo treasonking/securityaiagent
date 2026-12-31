@@ -1,4 +1,3 @@
-import QualityReview from "./QualityReview";
 import {useState} from "react";
 import {useAssistant} from "./Assistant";
 
@@ -8,7 +7,7 @@ const metrics={request_success:"요청 성공",completion:"작업 완료",citati
 const modes={live:"실모델",double:"SDK 대역",replay:"이전 응답 재생"};
 
 export default function ModelStudy(){
-  const {mode,selecting,selectModel,discover}=useAssistant();
+  const {mode,selecting,selectModel,discover,preferred,prefer}=useAssistant();
   const [groups,set]=useState<Trial[]>([]);
   const [issue,warn]=useState("");
   async function read(file?:File){
@@ -32,7 +31,16 @@ export default function ModelStudy(){
     </div>
     <button onClick={discover} disabled={!mode?.can_check||selecting}>계정의 모델 목록 확인</button>
     <p>목록 조회는 OpenAI에 계정 권한만 확인합니다. 모델을 선택하면 질문마다 외부 전송과 비용이 발생할 수 있습니다.</p>
-    <p>현재 선택 · {mode?.method==="openai"?mode.model:"오프라인"}</p><QualityReview/>
+    <p>현재 선택 · {mode?.method==="openai"?mode.model:"오프라인"}</p>
+    <h3>이 브라우저의 기본 모델</h3>
+    <p>저장한 선택 · {mode?.configured.includes(preferred)?preferred:"서버 기본값"} · 새 로그인은 오프라인으로 시작합니다.</p>
+    <div className="lab-options">{mode?.available.map(name=>
+      <button key={name} disabled={selecting||mode.method!=="records"} onClick={()=>prefer(name)}
+        aria-pressed={preferred===name}>{name} 기본값 저장</button>)}
+      {preferred&&<button disabled={selecting} onClick={()=>prefer("")}>기억한 선택 지우기</button>}</div>
+    <small>오프라인에서 계정 목록을 확인한 뒤 저장하세요. 설정 변경 시 현재 대화가 초기화될 수 있습니다.
+      다음 로그인에서도 목록 확인 후 적용하며, OpenAI 전송은 직접 켜야 합니다.</small>
+    <details><summary>기존 에이전트 평가 파일</summary>
     <h3>모델 비교 기록</h3>
     <label>비교 JSON 열기<input type="file" accept=".json" onChange={e=>void read(e.target.files?.[0])}/></label>
     <small>파일을 이 화면에서만 읽습니다. 재생·대역의 시간과 성공률은 로컬 측정입니다.</small>
@@ -44,6 +52,6 @@ export default function ModelStudy(){
       <p>주의 응답 {g.metrics.flagged_answers}건 · 중앙값 {g.metrics.median_ms} ms</p>
       {g.mode==="live"&&<p>입력 / 출력 {g.results.reduce((n,r)=>n+(r.tokens?.input_tokens||0),0)} /
         {" "+g.results.reduce((n,r)=>n+(r.tokens?.output_tokens||0),0)} 토큰 · 예상 USD {g.results.reduce((n,r)=>n+(r.estimated_usd||0),0).toFixed(5)}</p>}
-    </article>)}
+    </article>)}</details>
   </>;
 }

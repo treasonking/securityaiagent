@@ -47,3 +47,13 @@
 .v2-trials article{min-width:0;overflow-wrap:anywhere}
 .v2-trials pre{max-height:16rem;white-space:pre-wrap;overflow:auto}
 .agent-feed summary{margin:10px 0;cursor:pointer;color:#175b50;font-size:14px}
+.quality-panel{grid-column:1/-1}
+.quality-panel h2{margin-top:18px}
+.quality-panel .review-actions{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding:14px 0}
+.quality-panel label{font-size:14px;font-weight:600}
+.quality-panel .lab-trial{margin:4px 0 12px}
+.quality-panel .lab-trial dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.quality-panel .lab-trial dl div{gap:10px;padding:6px 0;border-bottom:1px solid #d5e6df;flex-wrap:wrap}
+.quality-panel .lab-trial select,.quality-panel textarea{max-width:100%;box-sizing:border-box}
+.quality-panel .v2-question{min-width:0;max-width:100%}
+.quality-panel .lab-options{max-height:165px;overflow:auto}

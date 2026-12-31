@@ -8,7 +8,20 @@ export type Insight={
 };
 type Tokens={requests:number;input_tokens:number;output_tokens:number};
 export type Usage={metrics:{model:string|null;total_tokens:number;elapsed_ms:number;price_date:string|null;estimated_usd:number|null};usage:Tokens;status:string;error:string|null};
-export type Trial={mode:"live"|"double"|"offline";model:string|null;results:{id:string;question:string;text:string;rows:string[][];status:string;limitation:string|null;elapsed_ms:number;cost:number|null;usage:Tokens|null;checks:Record<string,boolean|null>;passed:boolean;observations:Record<string,unknown>;expected:unknown;plan:unknown}[]};
+export type Rating={rating?:number;claim?:"yes"|"no"|""};
+export type Review=Record<string,Rating>;
+export type Trial={version:2|3;mode:"live"|"double"|"offline";model:string|null;
+  planned?:number;size?:"quick"|"standard"|"full";dataset?:string;stop_reason?:string|null;complete?:boolean;
+  results:{id:string;question:string;text:string;rows:string[][];status:string;limitation:string|null;
+  author?:string;category?:string;error?:string|null;evidence?:unknown;hypothesis?:string;warnings?:unknown;
+  elapsed_ms:number;cost:number|null;usage:Tokens|null;checks:Record<string,boolean|null>;passed:boolean;
+  observations:Record<string,unknown>;expected:unknown;plan:unknown}[]};
+export function matchTrials(trials:Trial[]):[string,string][];
+export function quality(trial:Trial, reviews?:Review):{
+  counts:Record<string,[number,number]>;average:number|null;p50:number|null;p95:number|null;
+  duplicate:number|null;cost:number|null;tokens:number|null;meanCost:number|null;total:number|null;
+  failed:string[];misunderstood:string[];rated:number;flagged:number
+};
 export function parseTrial(data:string):Trial;
 export function interval(range?:string[]):string;
 export function requestText(text:string,level:string):string;

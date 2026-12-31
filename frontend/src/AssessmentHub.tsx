@@ -3,6 +3,7 @@ import { investigationRequest, writeHeaders } from "./api";
 import { type Evaluation, useAssistant } from "./Assistant";
 import LabImport from "./LabImport";
 import ModelStudy from "./ModelStudy";
+import QualityReview from "./QualityReview";
 import AgentPanel, { type Monitor } from "./AgentPanel";
 import { filtered, selectionKey, type Selection } from "./workspace.js";
 import { selection, type Cursor } from "./log-selection.js";
@@ -188,13 +189,14 @@ function Settings(){
   const {mode}=useAssistant();
   return <div className="ws-home"><section className="ws-card"><h2>모델 및 전송</h2>
     <p>사용 중 · {mode?.method==="openai"?mode.model:"오프라인"}</p>
-    <p>서버 설정 · {mode?.model||"오프라인 전용"}</p>
+    <p>서버 설정 · {mode?.model||(mode?.can_check?"계정 목록 확인 전":"오프라인 전용")}</p>
     <ModelStudy/><p>상단에서 전환합니다. 같은 로그인에서 질문할 때마다 선택한 모델을 사용합니다. 로그아웃하면 초기화됩니다.</p>
     <small>외부에는 정제한 질문, 임시 참조, 관측 수치, 판정과 최근 대화를 보냅니다. 질문에 민감정보를 적지 마세요.</small>
     </section><section className="ws-card"><h2>이력과 보고서</h2>
       <p>저장된 평가는 읽기 전용입니다. 시간 표시는 UTC 기준입니다.</p>
       <p>대화는 항목별 최근 8쌍을 유지합니다. 필요한 답변은 경보 화면에서 분석 메모로 저장하세요.</p>
-      <p>내보내기 전 Reports에서 정제된 보고서를 검토하세요.</p></section></div>;
+      <p>내보내기 전 Reports에서 정제된 보고서를 검토하세요.</p></section>
+    <section className="ws-card quality-panel"><QualityReview/></section></div>;
 }
 
 export default function Workspace(props:Props){
