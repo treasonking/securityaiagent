@@ -96,6 +96,7 @@ class Job:
     snapshot: dict | None = None
     model_name: str | None = None
     elapsed: float = 0
+    metered_requests: int = 0
 
     def public(self):
         return dict(id=self.id, question=self.prompt.question, method=self.prompt.method,
@@ -121,6 +122,8 @@ class Job:
             return await asyncio.wait_for(call, 38)
         finally:
             usage_meter.reset(token)
+            if usage["requests"] == 1 and usage.get("input_tokens") and usage.get("output_tokens"):
+                self.metered_requests += 1
             self.timings[self.status] = round(self.timings.get(self.status, 0) +
                                               (time.perf_counter() - started) * 1000, 1)
             for key in self.usage:

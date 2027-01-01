@@ -93,7 +93,7 @@ def infer(q,previous=None):
     return Meaning(intent=intent,requested_metrics=metrics,requested_detail_level=detail,
                    output_format=matching(FORMATS,q,"prose"),follow_up_context=follow,
                    clarification_required=bool(AMBIGUOUS.fullmatch(q.strip()) or
-                       (not previous and re.search("그중|방금 답|위 내용|그걸|그대로",q))))
+                       (not previous and re.search(r"그중|방금\s*(?:답|내용|설명)|위 내용|그걸|그대로",q))))
 
 
 def semantic_needed(q):

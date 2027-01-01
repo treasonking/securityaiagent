@@ -20,6 +20,7 @@ from controller.integrated import Selection
 from controller.log_investigation import DesktopModel, Question
 from controller.network import alerts, intelligence
 from controller.network.store import Store
+from controller.network.usage import metrics
 from controller.orchestrator import Job,Scope
 from controller.repository import Repository
 from validation.v2_questions import GROUPS
@@ -208,6 +209,12 @@ async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score,
                 answer=job.answer or {}
                 checks=grader(ex,job,ids)
                 usage=job.public()["metrics"]
+                if job.status == "failed" and not answer:
+                    # Retain the failed state without grading an absent answer.
+                    checks = {k: False if k == "state" else None for k in checks}
+                    if (mode == "live" and job.error == "UNVERIFIED_ANSWER"
+                            and job.metered_requests == job.usage["requests"] > 0):
+                        usage = metrics(job.model_name, job.usage, job.elapsed)
                 number=source_numbers[group][i-1] if source_numbers else i
                 # Only the fixed synthetic question bank reaches this runner. Keep typed
                 # evidence pointers, never source records, filenames or model envelopes.

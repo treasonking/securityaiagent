@@ -515,7 +515,8 @@ async def analyze(job,sources,model,question,scope,history):
         delta=d.get("delta")
         if (generated["selected"]!=[KEY] or
                 direction and (not delta or (direction[1]=="증가")!=(delta>0)) or
-                re.search(r"(?:탈취|침해|유출|해킹)(?:가|이|으로|을|를)?\s*(?:확인됐|확정|발생했|확인했|성공했)",prose)
+                re.search(r"(?:탈취|침해|유출|해킹)(?:가|이|으로|을|를)?\s*(?:확인됐|확정|발생했|확인했|성공했)",
+                          llm.incident_assertions(prose))
                 or meaning.output_format=="three" and len([x for x in prose.splitlines() if x.strip()])!=3):
             raise HTTPException(502,"UNVERIFIED_ANSWER")
         answer.update(generated)
