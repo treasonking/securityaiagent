@@ -112,16 +112,22 @@ class IncidentCell(Cell):
     explanation: Narrative = Field(min_length=1, max_length=500)
 
 
-class IncidentExplanation(Cited):
-    text: Narrative = Field(max_length=650)
-    limitation: Narrative = Field(max_length=240)
-    claims: list[engine.Claim] = Field(default_factory=list, max_length=8)
+# Provider-only constraints keep the legacy response decoder available to
+# archived replies. compose() still rejects arbitrary narrative independently.
+Placeholder = Annotated[str, Field(json_schema_extra={"pattern": "^[^0-9]+$", "enum": ["."]})]
 
 
-class IncidentTable(Cited):
-    rows: list[IncidentCell] = Field(max_length=6)
-    limitation: Narrative = Field(max_length=240)
-    claims: list[engine.Claim] = Field(default_factory=list, max_length=8)
+class IncidentClaims(Cited):
+    limitation: Placeholder = Field(max_length=240)
+    claims: list[engine.Claim] = Field(default_factory=list, max_length=8, json_schema_extra={"minItems": 1})
+
+
+class IncidentExplanation(IncidentClaims):
+    text: Placeholder = Field(max_length=650)
+
+
+class IncidentTable(IncidentClaims):
+    rows: list[IncidentCell] = Field(max_length=6, json_schema_extra={"maxItems": 0})
 
 
 def sanitize(question, identifiers):
@@ -298,10 +304,15 @@ async def explain(model, question, facts, turns, *, incident=False, analysis=Non
         schema = IncidentTable if table else IncidentExplanation
         if not catalog or not offers or set(facts)!={engine.KEY}:
             raise HTTPException(502,"UNVERIFIED_ANSWER")
+        comparison = engine.comparison_for(offers)
         data = dict(question=question, scope="workspace", facts=facts, catalog=engine.packet(offers),
+                    required_first=offers[0].fact_id, required_comparison=comparison.fact_id if comparison else None,
                     references=[secrets.token_hex(6)],layout=analysis["output_format"],
                     level=analysis["requested_detail_level"])
-        instructions=engine.instructions(analysis,catalog[0].data_nature)+style
+        # Do not append the generic writer instruction to write a paragraph
+        # or table. Both are rendered from verified claims by the server.
+        instructions = (engine.instructions(analysis, catalog[0].data_nature)
+                        + "분석 계획에 맞춰 claims만 구성한다. " + json.dumps(analysis, ensure_ascii=False))
     else:
         data = dict(question=question, scope="workspace", facts=facts,
                     references=[secrets.token_hex(6) for _ in facts])
