@@ -1,5 +1,11 @@
 type WindowPair={time_range:string[];comparison_range:string[]};
+export function caveats(a:{text:string;rows:string[][];limitation?:string;coverage?:string}):{limit:string;coverage:string};
+export function deliveryLabel(a:Insight):string;
 export type Insight={
+  delivery?:"model"|"partial"|"server"|"api_error"|"clarify"|"insufficient";
+  rejected_claims?:number;
+  fact_catalog?:{fact_id:string;label:string;unit:string;observation_scope:string;value:string|number}[];
+  used_facts?:{fact_id:string;kind:string}[];
   analysis_plan?:WindowPair&{nature:string;source:string;requested_detail_level:string;follow_up_context:boolean};
   choices?:Record<"screen"|"question",WindowPair>;
   clarification_required?:boolean;

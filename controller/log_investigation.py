@@ -164,7 +164,13 @@ async def run_structured(model_id, payload, schema, instructions, *, output_limi
         if meter is not None:
             meter["requests"] += 1
 
+    async def count_response(response):
+        if response.is_success:
+            meter["http_ok"] = meter.get("http_ok", 0) + 1
+
     async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as http:
+        if meter is not None:
+            http.event_hooks["response"].append(count_response)
         if meter is not None or generation_budget.get() is not None:
             http.event_hooks["request"].append(count_request)
         client = AsyncOpenAI(api_key=key, base_url="https://api.openai.com/v1",
@@ -186,6 +192,7 @@ async def run_structured(model_id, payload, schema, instructions, *, output_limi
         except APIConnectionError:
             raise HTTPException(503, "OPENAI_SERVICE") from None
     if meter is not None:
+        meter["generated"] = int(result.final_output is not None)
         usage = result.context_wrapper.usage
         meter.update(input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
     return schema.model_validate(result.final_output)

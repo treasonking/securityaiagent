@@ -93,6 +93,35 @@ def rc_score(ex,job,ids):
     return checks
 
 
+def delivery_stats(rows):
+    def rate(n,d):
+        return round(n/d,6) if d else None
+
+    total=len(rows)
+    sent=sum(r["requests"] for r in rows)
+    ok=sum(r.get("api_success",0) for r in rows)
+    generated=sum(r.get("generated",0) for r in rows)
+    full=sum(r.get("delivery")=="model" for r in rows)
+    partial=sum(r.get("delivery")=="partial" for r in rows)
+    server=sum(r.get("delivery") in ("server","api_error") for r in rows)
+    # Keep denominators for the displayed writer answers distinct from
+    # server/held rows (which still count in the existing product score).
+    delivered=[r for r in rows if r.get("delivery") in ("model","partial")]
+    writer_checks={key:[sum(r["checks"][key] is True for r in delivered),
+                        sum(r["checks"][key] is not None for r in delivered)]
+                   for key in ("numeric","grounding","follow","claims")}
+    return dict(writer_checks=writer_checks, http_success=ok, http_success_rate=rate(ok,sent),
+                generated=generated, validated=full, validation_rate=rate(full,generated),
+                partial=partial, partial_rate=rate(partial,generated),
+                server_only=server, server_rate=rate(server,total),
+                held=sum(r["status"]=="held" for r in rows),
+                validation_rejections=sum(bool(r.get("verification_rejected")) for r in rows),
+                discarded_claims=sum(r.get("rejected_claims",0) for r in rows),
+                # A rejected reference does not prove a real-world hallucination.
+                unsupported_claim_review=[r["id"] for r in rows if
+                    r.get("verification_rejected") or r.get("rejected_claims") or r["checks"]["claims"] is False])
+
+
 def statistics(result):
     rows=result["results"]
     times=sorted(r["elapsed_ms"] for r in rows)
@@ -101,7 +130,7 @@ def statistics(result):
     alerts=[r["checks"]["claims"] for r in rows if r["status"]=="done" and r["checks"]["claims"] is not None]
     measured=[r for r in rows if r["usage"] and r["usage"]["requests"]]
     cost_known=measured and all(r["cost"] is not None for r in measured)
-    return dict(average_ms=round(mean(times),3) if n else None,
+    return dict(delivery=delivery_stats(rows), average_ms=round(mean(times),3) if n else None,
                 p50_ms=result["median_ms"],p95_ms=times[(95*n+99)//100-1] if n else None,
                 duplicate_bodies=len(bodies)-len(set(bodies)),completed=len(bodies),
                 duplicate_rate=1-len(set(bodies))/len(bodies) if bodies else None,
@@ -233,6 +262,10 @@ async def run(options, models, budget):
         print(slug, options.mode, options.size, "graded", len(rows), "of", SIZES[options.size],
               "passed", review["passed"], "requests", review["requests"],
               "stop", reason or "-", "failures", review["statistics"]["failure_ids"])
+        stats=review["statistics"]
+        print(json.dumps(dict(delivery=stats["delivery"], numeric=review["checks"]["numeric"],
+                              follow=review["checks"]["follow"], tokens=stats["total_tokens"],
+                              estimated_usd=stats["estimated_usd"]),ensure_ascii=False))
         if reason:
             return 130 if reason == "CANCELLED" else 1
         ok = ok and review["complete"] and review["passed"] == SIZES[options.size]

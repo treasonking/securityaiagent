@@ -1,10 +1,11 @@
 """An explicitly bounded projection for the existing Job and grounded writer."""
 import asyncio
 import re
+import secrets
 import time
 
 from fastapi import HTTPException
-from controller.network import alerts, brief, cases, intent, periods
+from controller.network import alerts, brief, cases, intent, periods, answer_engine as engine
 
 KEY = "period_observation"
 AUTO = re.compile(r"오늘.*(?:일이|변화|무슨|요약해 줘)|어제.*오늘|24\s*시간|7\s*일|일주일|처음.*장비|트래픽.*(?:이유|원인)|"
@@ -150,7 +151,7 @@ def choose(scope,question,history,*,now=None):
 def hold(job,message,nature,choices=None):
     job.status="held"
     job.answer=dict(text=message,format="prose",rows=[],limitation="기간과 근거를 확정한 뒤 질문하세요.",
-                    selected=[],choices=choices,clarification_required=True,nature=nature,
+                    selected=[],choices=choices,clarification_required=True,nature=nature,delivery="clarify",
                     analysis_plan=dict(intent="clarify",requested_metrics=[],time_range=[],comparison_range=[],
                     selected_incident=None,requested_detail_level="plain",output_format="prose",
                     follow_up_context=False,clarification_required=True,nature=nature,source="local"))
@@ -410,7 +411,9 @@ async def analyze(job,sources,model,question,scope,history):
     def read():
         with sources.network.store.read() as db:
             return _safe_snapshot(db,sources.owner,window,interval,now)
-    d=last["data"] if job.frozen else await asyncio.to_thread(read)
+    reuse=bool(job.frozen or (last and meaning.follow_up_context and window==last["window"]
+                              and interval==last["interval"]))
+    d=last["data"] if reuse else await asyncio.to_thread(read)
     case=d.get("case")
     if case:
         reference=dict(id=case["id"],kind=case["kind"])
@@ -498,28 +501,32 @@ async def analyze(job,sources,model,question,scope,history):
     job.status="writing"
     if "case" not in d and not d["current"]["minutes"] and "traffic" in meaning.requested_metrics:
         answer["limitation"]=brief.traffic(d)+" "+answer["limitation"]
+    namespace=last["namespace"] if reuse else secrets.token_hex(5)
+    catalog=engine.project(d,plan.model_dump(),namespace=namespace)
+    offers=engine.menu(catalog,plan.model_dump(),question)
+    answer.update(delivery="server",fact_catalog=[f.visible() for f in offers])
+    problem=None
     if not has_data:
         answer.update(text="선택한 기간에 자료가 없습니다. 로그 출처와 수집 상태를 확인하세요.",
-                      possible="",rows=[],format="prose",missing=[KEY])
-    elif external:
+                      possible="",rows=[],format="prose",missing=[KEY],delivery="insufficient")
+    elif external and offers:
         turns=[] if job.frozen else same[-llm.MAX_PAIRS:]
         safe_plan=meaning.model_dump()
         safe_plan["selected_incident"]=bool(reference)
-        if interval and meaning.intent=="compare":
-            safe_plan["comparison_basis"]={"중첩 비교":"같은 종료 시각, 총계와 일평균 구분",
-                "사건 전후":"사건 구간 제외, 이후와 이전. 인과관계 불명",
-                "요일 비교":"평일과 주말, 총계와 일평균 구분"}.get(interval.name,"표시된 두 기간")
-        generated=await job.measured(llm.explain(model,question,{KEY:observation},turns,incident=True,analysis=safe_plan))
-        prose=" ".join([generated["text"],*(c for row in generated["rows"] for c in row)])
-        direction=re.search(r"(?:트래픽|송신량|송신).{0,12}(증가|감소)(?:했|하였|했습니다|한 것으로 확인)",prose)
-        delta=d.get("delta")
-        if (generated["selected"]!=[KEY] or
-                direction and (not delta or (direction[1]=="증가")!=(delta>0)) or
-                re.search(r"(?:탈취|침해|유출|해킹)(?:가|이|으로|을|를)?\s*(?:확인됐|확정|발생했|확인했|성공했)",
-                          llm.incident_assertions(prose))
-                or meaning.output_format=="three" and len([x for x in prose.splitlines() if x.strip()])!=3):
-            raise HTTPException(502,"UNVERIFIED_ANSWER")
-        answer.update(generated)
+        # The external writer gets only approved measurements and the two
+        # labeled windows. It cannot see event IDs, device names or notes.
+        period=brief.label(d)
+        if plan.comparison_range:
+            period+=" / 비교 구간 "+" ~ ".join(plan.comparison_range)+" 미만"
+        try:
+            job.writer_attempted=True
+            generated=await job.measured(llm.explain(model,question,{KEY:period},turns,
+                incident=True,analysis=safe_plan,catalog=catalog,offers=offers))
+            if not generated["limitation"]:
+                generated["limitation"]=answer["limitation"]
+            answer.update(generated,possible="",recommendation="")
+        except (HTTPException,TimeoutError) as exc:
+            problem=exc if isinstance(exc,HTTPException) else HTTPException(504,"OPENAI_TIMEOUT")
     answer.update(period=brief.label(d),analysis_plan=plan.model_dump(),incidents=rows)
     if not case:
         answer["evidence_events"]=[{"at":brief.stamp(r["at"]),"id":r["id"]} for r in
@@ -531,9 +538,19 @@ async def analyze(job,sources,model,question,scope,history):
         answer.update(case_id=case["id"],case_revision=case["revision"])
     else:
         answer["coverage"]=brief.missing(d)
-    job.answer=answer
-    job.snapshot=dict(data=d,window=window,interval=interval,case_ref=reference,order=ordered,focus=answer["focus"],
+    if problem:
+        answer.update(delivery="server" if problem.detail=="UNVERIFIED_ANSWER" else "api_error",
+                      possible="",recommendation="")
+        job.verified_observation=answer
+    else:
+        job.answer=answer
+    job.snapshot=dict(question=question,namespace=namespace,data=d,window=window,interval=interval,case_ref=reference,order=ordered,focus=answer["focus"],
                       meaning=meaning.model_dump(),similar=bool(reference and not case))
     job.context=dict(period=window,focus=answer["focus"],method=job.prompt.method,
                      context=dict(question=question,answer=answer["text"] or answer["rows"],limitation=answer["limitation"]))
+    if problem:
+        # Keep the snapshot for explicit rephrases and follow-ups, never the
+        # rejected language. A failure stays failed, including in benchmarks.
+        job.context["context"].update(answer="",limitation="")
+        raise problem
     job.status="done" if has_data else "held"

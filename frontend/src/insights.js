@@ -8,10 +8,24 @@ export function interval(range){
   return range?.length===2 ? range.map(x=>x.replace("T"," ")).join(" ~ ")+" 미만" : "";
 }
 
+export function deliveryLabel(a){
+  return ({model:"GPT 설명 완료",partial:"일부 설명 검증 실패 · 검증된 부분만 표시",
+    server:"서버 관측 결과만 제공",api_error:"API 오류 · 서버 관측 결과만 제공",
+    insufficient:"자료 부족",clarify:"추가 확인 필요"})[a.delivery]??"";
+}
+
+export function caveats(a){
+  const visible=[a.text,...a.rows.flat()].join(" ");
+  const limit=a.limitation&&!visible.includes(a.limitation)?a.limitation:"";
+  const coverage=a.coverage&&!visible.includes(a.coverage)&&!limit.includes(a.coverage)?a.coverage:"";
+  return {limit,coverage};
+}
+
 export function copyAnswer(a){
-  return [a.period,interval(a.analysis_plan?.comparison_range)&&"비교 · "+interval(a.analysis_plan.comparison_range),
+  const {limit,coverage}=caveats(a);
+  return [deliveryLabel(a),a.period,interval(a.analysis_plan?.comparison_range)&&"비교 · "+interval(a.analysis_plan.comparison_range),
     a.text,...a.rows.map(r=>r.join(" · ")),...((a.incidents??[]).map(i=>i.label)),
-    a.possible&&"가능한 원인 · "+a.possible,"한계 · "+a.limitation,a.recommendation].filter(Boolean).join("\n");
+    a.possible&&"가능한 원인 · "+a.possible,limit&&"한계 · "+limit,coverage&&"자료 범위 · "+coverage,a.recommendation].filter(Boolean).join("\n");
 }
 
 // Local file reader. New reviews are identified by a shared synthetic dataset

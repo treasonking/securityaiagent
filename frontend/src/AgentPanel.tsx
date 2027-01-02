@@ -19,7 +19,7 @@ const issue:Record<string,string>={
   OPENAI_TIMEOUT:"모델 응답 시간이 초과됐습니다.", OPENAI_FAILURE:"모델 서비스에 연결할 수 없습니다.",
   OPENAI_AUTH:"OpenAI 인증을 확인하세요.", OPENAI_LIMIT:"OpenAI 사용 한도에 도달했습니다.",
   DIALOGUE_CHANGED:"조회 중 근거가 변경되었습니다. 새로고침해 주세요.",
-  UNVERIFIED_ANSWER:"형식·인용·수치를 확인할 수 없어 답변을 폐기했습니다.",
+  UNVERIFIED_ANSWER:"형식이나 근거를 검증하지 못해 모델 설명을 제외했습니다.",
   INVALID_ANALYSIS_PLAN:"분석 계획이 유효하지 않습니다. 질문의 기간과 지표를 구체화하세요.",
   UNVERIFIED_RESULT:"조회한 결과를 검증하지 못했습니다.",
   TIMEOUT:"시간 한도를 넘겼습니다.",
@@ -132,32 +132,33 @@ export default function AgentPanel({selection,jump,monitor}:{selection:Selection
         {networkSuggestions.map(q=><button key={q} onClick={()=>setQuestion(q)}>{q}</button>)}</>}
         <p>{monitor?"보안 평가와 코드":"어떤 자료를 함께 확인할까요?"}</p>
         {suggestions.map(q=><button key={q} onClick={()=>setQuestion(q)}>{q}</button>)}</>}</div>}
-      {jobs.map((job,i)=><article key={job.id}>
+      {jobs.map((job,i)=>{const result=job.answer??job.verified_observation;
+        return <article key={job.id}>
         <p><b>{job.question}</b></p>
         <small>{phase[job.status]} · </small><Statistics job={job}/>
 
-        {job.error&&<p role="alert">{issue[job.error]||"분석을 완료하지 못했습니다."} ({job.error}) 모드와 설정을 확인한 뒤 다시 전송하세요.
+        {job.error&&<p role="alert">{issue[job.error]||"분석을 완료하지 못했습니다."} ({job.error}) {job.verified_observation?"자동으로 재시도하지 않았습니다.":"모드와 설정을 확인한 뒤 다시 전송하세요."}
           <button type="button" disabled={busy||pending} onClick={()=>setQuestion(job.question)}>질문 다시 입력</button>
           <button type="button" disabled={busy||pending} onClick={()=>void act("start",{text:job.question})}>현재 모드로 재시도</button></p>}
         <Answer job={job}/>
-        {job.answer?.choices&&i===jobs.length-1&&<div className="v2-choices">{(["screen","question"] as const).map(choice=>
+        {result?.choices&&i===jobs.length-1&&<div className="v2-choices">{(["screen","question"] as const).map(choice=>
           <button key={choice} disabled={busy||pending} onClick={()=>void act("start",{text:job.question,choice})}>
-            <b>{choice==="screen"?"화면 기간":"질문 기간"} 적용</b> {interval(job.answer?.choices?.[choice].time_range)}
-            <small>비교 · {interval(job.answer?.choices?.[choice].comparison_range)}</small>
+            <b>{choice==="screen"?"화면 기간":"질문 기간"} 적용</b> {interval(result?.choices?.[choice].time_range)}
+            <small>비교 · {interval(result?.choices?.[choice].comparison_range)}</small>
           </button>)}</div>}
-        {!!job.answer?.incidents?.length&&<ol className="v2-cases">{job.answer.incidents.map(r=>
+        {!!result?.incidents?.length&&<ol className="v2-cases">{result.incidents.map(r=>
           <li key={r.id}>{monitor?<button onClick={()=>monitor.go("cases",r.id)}>{r.label} ↗</button>:r.label}</li>)}</ol>}
-        {job.answer&&!job.answer.clarification_required&&<div className="agent-scope">
-          <button onClick={async()=>{try{await navigator.clipboard.writeText(copyAnswer(job.answer!));mark(job.id);}
+        {result&&!result.clarification_required&&<div className="agent-scope">
+          <button onClick={async()=>{try{await navigator.clipboard.writeText(copyAnswer(result!));mark(job.id);}
             catch{mark("failed"+job.id);}}}>{copied===job.id?"복사됨":copied==="failed"+job.id?"복사 실패 · 다시 시도":"답변 복사"}</button>
-          {job.status==="done"&&job.answer.analysis_plan&&<button disabled={busy||pending||selecting}
+          {(job.status==="done"||job.verified_observation)&&result.analysis_plan&&<button disabled={busy||pending||selecting}
             onClick={()=>void act("start",{text:requestText("같은 근거로 다시 설명해줘.",style),rephrase:job.id})}>같은 근거로 다시 설명</button>}
         </div>}
         {job.steps.length>0&&<details open={pending&&i===jobs.length-1}>
           <summary>근거 열기 · 조회 {job.steps.length}개</summary>
-          {!!job.answer?.evidence_events?.length&&<div className="v2-events">
-            <b>참고 관측 · {job.answer.evidence_events.length}건 표시</b>
-            {job.answer.evidence_events.map((r,n)=><div key={n}>{r.at} · 기록 {r.id}</div>)}
+          {!!result?.evidence_events?.length&&<div className="v2-events">
+            <b>참고 관측 · {result.evidence_events.length}건 표시</b>
+            {result.evidence_events.map((r,n)=><div key={n}>{r.at} · 기록 {r.id}</div>)}
           </div>}
         <div className="lab-times">{Object.entries(job.timings).map(([key,ms])=>
           <small key={key}>{({planning:"계획",reading:"조회",writing:"작성"} as Record<string,string>)[key]} {ms} ms</small>)}</div>
@@ -167,13 +168,13 @@ export default function AgentPanel({selection,jump,monitor}:{selection:Selection
 
           {job.steps.map(s=><div key={s.name} className="agent-step">
             <div className="ws-line"><button onClick={()=>follow(s.name)}>{s.name} ↗</button>
-              <small>{s.origin==="required"?"서버 필수 대조 · ":s.origin==="model"?"모델 선택 · ":s.origin==="local"?"오프라인 선택 · ":""}{job.answer?.selected.includes(s.name)?"인용 · ":""}{phase[s.status]} · {s.count}건 · {s.ms} ms</small></div>
+              <small>{s.origin==="required"?"서버 필수 대조 · ":s.origin==="model"?"모델 선택 · ":s.origin==="local"?"오프라인 선택 · ":""}{result?.selected.includes(s.name)?"인용 · ":""}{phase[s.status]} · {s.count}건 · {s.ms} ms</small></div>
             <small>{s.source} · {s.scope}</small><p>{s.summary}</p>
             {monitor&&!!s.refs?.length&&<div className="agent-refs"><small>화면에서 근거 열기</small>{s.refs.map((r,n)=>
               <button key={n} onClick={()=>monitor.go(restoreTab(r.area),r.id??undefined)}>{r.label} ↗</button>)}</div>}
           </div>)}
         </details>}
-      </article>)}
+      </article>})}
     </div>
     {problem&&<p role="alert">{problem} <button onClick={()=>refresh(n=>n+1)}>상태 다시 조회</button></p>}
     <form onSubmit={e=>{e.preventDefault();if(!pending&&question.trim())void act("start");}}>

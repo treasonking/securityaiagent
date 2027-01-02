@@ -3,7 +3,7 @@ import { investigationRequest } from "./api";
 import { useAssistant } from "./Assistant";
 import { memo } from "./agent.js";
 import "./agent.css";
-import {interval,type Insight} from "./insights.js";
+import {caveats,deliveryLabel,interval,type Insight} from "./insights.js";
 
 type Observation = {
   label:string; path:string; line:number; fact:string; impact:string; action:string; level:string;
@@ -14,6 +14,7 @@ export type Step = {name:string;source?:string;scope?:string; origin?:"model"|"r
   refs?:{area:string;label:string;id:string|null}[]};
 export type Saved = {
   id:string; created_at?:string; method:string; status:string; steps:Step[];
+  verified_observation?:Saved["answer"];
   answer:null|Insight&{period?:string;coverage?:string;possible?:string;recommendation?:string;format:string; text:string; rows:string[][]; limitation:string; hypothesis?:string;missing?:string[];warnings?:string[]; selected:string[]};
 };
 export type Controls = {review:Review|null; regression:Check[]; saved:Saved[]};
@@ -29,27 +30,34 @@ export function exportMemo(job:Saved){
 }
 
 export function Answer({job}:{job:Saved}){
-  const a=job.answer;
+  const a=job.answer??job.verified_observation;
   if(!a)return null;
-  const external=job.method==="openai"&&job.status==="done";
+  const {limit,coverage}=caveats(a);
+  const external=job.method==="openai"&&job.status==="done"&&(!a.delivery||["model","partial"].includes(a.delivery));
+  const cited=a.fact_catalog?.filter(f=>a.used_facts?.some(c=>c.fact_id===f.fact_id));
   return <>
+    {a.delivery&&<strong role="status">{deliveryLabel(a)}</strong>}
+    {!!a.rejected_claims&&<small>근거와 연결하지 못한 설명 {a.rejected_claims}개 제외</small>}
     {a.period&&<><small>적용 · {a.period}</small>
       {!!a.analysis_plan?.comparison_range.length&&<small className="v2-compare">비교 · {interval(a.analysis_plan.comparison_range)}</small>}
       {a.analysis_plan?.source==="snapshot"&&<small>기존 근거로 다시 설명</small>}{!external&&<h3>관측한 사실</h3>}</>}
-    {external&&<><h3>모델 해석</h3>
+    {external&&<>{!a.delivery&&<h3>모델 해석</h3>}
       {a.warnings?.map(note=><p role="note" className="agent-warning" key={note}>{note}</p>)}</>}
     {a.format==="table"?<table><tbody>{a.rows.map(([name,text],n)=>
       <tr key={n}><th>{name}</th><td>{text}</td></tr>)}</tbody></table>:<p className="agent-answer">{a.text}</p>}
     {a.hypothesis&&<details><summary>미확인 추정 열기 · 관측 근거로 사용하지 않음</summary><p>{a.hypothesis}</p></details>}
     {!!a.missing?.length&&<p>불충분한 자료 · {a.missing.join(" / ")}</p>}
     {a.possible&&<p><b>가능한 원인</b> · {a.possible}</p>}
-    <small>확인 한계 · {a.limitation}</small>
-    {external&&a.coverage&&<p>자료 범위 · {a.coverage}</p>}
+    {limit&&<small>확인 한계 · {limit}</small>}
+    {external&&coverage&&<p>자료 범위 · {coverage}</p>}
     {a.recommendation&&<p><b>권장 확인사항</b> · {a.recommendation}</p>}
     {external&&<details aria-label="인용한 관측">
       <summary>저장 자료에서 확인한 근거</summary>
       {job.steps.filter(s=>a.selected.includes(s.name)).map(s=><p key={s.name}>{s.summary}</p>)}
-      <small>합성 평가의 증명은 응답을 대조하는 표식입니다. 관측만으로 실제 피해나 정책 변경의 원인을 확인할 수 없습니다.</small>
+      {!!cited?.length&&<ul>{cited.map(f=><li key={f.fact_id}>
+        {({previous:"비교 구간",change:"증감",inventory:"현재 목록",case:"사건",current:"선택 구간"} as Record<string,string>)[f.observation_scope]} · {f.label} · {f.value}{!["시각","유형","날짜"].includes(f.unit)&&f.unit}
+      </li>)}</ul>}
+      {!a.analysis_plan&&a.selected.some(s=>s.includes("assessment")||s==="correlate_saved_observations")&&<small>합성 평가의 증명은 응답을 대조하는 표식입니다. 관측만으로 실제 피해나 정책 변경의 원인을 확인할 수 없습니다.</small>}
     </details>}
   </>;
 }

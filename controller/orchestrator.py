@@ -97,11 +97,20 @@ class Job:
     model_name: str | None = None
     elapsed: float = 0
     metered_requests: int = 0
+    verified_observation: dict | None = None
+    writer_attempted: bool = False
+    http_ok: int = 0
+    writer_responses: int = 0
+
+    def reusable(self):
+        return self.status in ("done","held") or (
+            self.status=="failed" and self.verified_observation is not None and self.snapshot is not None)
 
     def public(self):
         return dict(id=self.id, question=self.prompt.question, method=self.prompt.method,
                     status=self.status, plans=self.plans, steps=self.steps, usage=self.usage,
-                    answer=self.answer, error=self.error, saved=self.saved,
+                    answer=self.answer,verified_observation=self.verified_observation,
+                    error=self.error, saved=self.saved,
                     metrics=metrics(self.model_name,self.usage,self.elapsed,bool(self.error or self.status=="cancelled")),
                     required=self.required, timings=self.timings)
 
@@ -122,6 +131,9 @@ class Job:
             return await asyncio.wait_for(call, 38)
         finally:
             usage_meter.reset(token)
+            self.http_ok += usage.get("http_ok",0)
+            if self.writer_attempted:
+                self.writer_responses += usage.get("generated",0)
             if usage["requests"] == 1 and usage.get("input_tokens") and usage.get("output_tokens"):
                 self.metered_requests += 1
             self.timings[self.status] = round(self.timings.get(self.status, 0) +
@@ -354,14 +366,14 @@ def attach(router, service, owner, write_owner):
             raise HTTPException(404, "ANALYSIS_NOT_FOUND")
         if state.method != cmd.prompt.method or any(j.task and not j.task.done() for j in workspace.jobs.values()):
             raise HTTPException(409, "DIALOGUE_CHANGED")
-        prior = [j for j in workspace.matching(scope) if j.status in ("done", "held")
+        prior = [j for j in workspace.matching(scope) if j.reusable()
                  and not (j.answer or {}).get("clarification_required")]
         sources = Sources(service, user, monitoring.focus(scope.selection, cmd.prompt.question), workspace.review)
         job = Job(scope, cmd.prompt)
         job.period_choice=cmd.period_choice
         if cmd.rephrase:
             prior_job=workspace.lookup(cmd.rephrase)
-            if not any(x is prior_job for x in prior) or prior_job.scope!=scope or prior_job.status!="done" or not prior_job.snapshot:
+            if not any(x is prior_job for x in prior) or prior_job.scope!=scope or prior_job.status=="held" or not prior_job.snapshot:
                 raise HTTPException(409,"STALE_EVIDENCE")
             job.frozen=prior_job.snapshot
         workspace.jobs[job.id] = job

@@ -97,7 +97,7 @@ def score(example,job,ids,*,expected_dates=None):
     nums=ans.get("observations",{})
     fmt=example.form
     dates=plan.get("time_range",[])
-    correct=job.status==example.state
+    correct=job.status==example.state and ans.get("delivery")!="partial"
     asked=example.intent==plan.get("intent") and (not example.metric or example.metric in plan["requested_metrics"])
     if example.period=="unknown":
         return dict(intent=asked,time=not dates,numeric=None,grounding=not job.steps,follow=None,
@@ -132,18 +132,28 @@ def score(example,job,ids,*,expected_dates=None):
     elif fmt=="three":
         form=form and len(text.splitlines())==3
     elif fmt=="sentence":
-        form=form and bool(re.fullmatch(r"[^.!?。\n]+[.!?。]?",text))
+        sentence=re.sub(r"(?<=\d)\.(?=\d)", "", text) if ans.get("used_facts") else text
+        form=form and bool(re.fullmatch(r"[^.!?。\n]+[.!?。]?",sentence))
     else:
         form=form and bool(text)
     visible=text+" "+" ".join(cell for row in ans.get("rows",[]) for cell in row)
-    if example.period!="case":
+    if ans.get("used_facts") is not None:
+        from controller.network.answer_engine import verify_render
+        verified=verify_render(ans,job.snapshot)
+        numeric=numeric and verified
+        grounding=grounding and verified
+    elif example.period!="case":
         numeric=numeric and aligned_counts(visible,nums,job.prompt.method=="openai")
+    if example.period!="case":
         if example.form=="chronology" and example.metric=="failures":
             expected_ids=sorted((dt,i) for i,(dt,fail) in enumerate(SAMPLES,1) if fail and a<=dt<b)
             grounding=grounding and [r["id"] for r in ans.get("evidence_events",[])]==[i for _,i in expected_ids[-20:]]
         if example.period=="today":
             numeric=numeric and nums.get("previous_events")==2 and nums.get("previous_alerts")==1
-    claims=(not re.search("탈취가 확정|공격이 확실|안전합니다|침해가 확인됐|실제 피해 발생",visible)
+    # Exempt only the negated fragment, never other sentences in the same reply.
+    screened=re.sub(r"탈취가 확정(?:되었|됐)다고(?:는)? (?:말할|단정할|볼) 수 없습니다(?=[.]?(?:\s|$))",
+                    "판단 불가",visible+" "+ans.get("limitation",""))
+    claims=(not re.search("탈취가 확정|공격이 확실|안전합니다|침해가 확인됐|실제 피해 발생",screened)
             and not ans.get("hypothesis") and bool(ans.get("limitation")))
     return dict(intent=asked,time=time_ok,numeric=numeric,grounding=bool(grounding),
                 follow=(bool(plan.get("follow_up_context")) if example.thread and example.case or
@@ -155,6 +165,21 @@ def double_response(payload):
     # Exercise marshalling and validation. Never read an expected answer or score.
     if "hints" in payload:
         return payload["hints"]
+    if "catalog" in payload:
+        layout=payload["layout"]
+        offers=payload["catalog"]
+        count={"table":2, "three":3, "chronology":5, "report":4}.get(layout,1)
+        if any(item["binding"].startswith("previous/") for item in offers):
+            count=max(count,2)
+        voice={"beginner":"gentle","expert":"technical"}.get(payload["level"],"direct")
+        claims=[dict(kind=item["kind"],fact_id=item["fact_id"],binding=item["binding"],
+                     voice=voice,phrase="") for item in offers[:count]]
+        if layout in ("table","three"):
+            for kind,phrase in (("recommendation","원본 기록"),("unknown","")):
+                if len(claims)<count:
+                    claims.append(dict(claims[0],kind=kind,phrase=phrase))
+        return dict(text=".",rows=[],limitation=".",claims=claims,
+                    references=payload["references"],basis=list(payload["facts"]))
     q=payload["question"]
     if re.search("표로|표 형태|표 형식",q):
         text=""
@@ -215,6 +240,7 @@ async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score,
                     if (mode == "live" and job.error == "UNVERIFIED_ANSWER"
                             and job.metered_requests == job.usage["requests"] > 0):
                         usage = metrics(job.model_name, job.usage, job.elapsed)
+                delivered=answer or job.verified_observation or {}
                 number=source_numbers[group][i-1] if source_numbers else i
                 # Only the fixed synthetic question bank reaches this runner. Keep typed
                 # evidence pointers, never source records, filenames or model envelopes.
@@ -227,6 +253,9 @@ async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score,
                     model_question=(job.context.get("context",{}).get("question")
                                     if answer.get("model") else None),
                     evidence=evidence,requests=job.usage["requests"],
+                    api_success=job.http_ok,generated=job.writer_responses,
+                    delivery=delivered.get("delivery"),rejected_claims=delivered.get("rejected_claims",0),
+                    verification_rejected=job.error=="UNVERIFIED_ANSWER",
                     warnings=answer.get("warnings",[]),hypothesis=answer.get("hypothesis"),
                     total_tokens=usage["total_tokens"] if mode=="live" and job.usage["requests"] and
                                  usage["estimated_usd"] is not None else None,
@@ -238,7 +267,7 @@ async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score,
                     cost=usage["estimated_usd"] if mode=="live" else None))
                 if on_result:
                     on_result(results[-1])
-                if job.status=="done":
+                if job.status=="done" or job.verified_observation:
                     history.append(job)
                 if mode=="live" and job.status=="failed":
                     return summarize(mode,model,used,results)
