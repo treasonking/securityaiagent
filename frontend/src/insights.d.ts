@@ -19,7 +19,7 @@ export type Review=Record<string,Rating>;
 export type Trial={version:2|3;mode:"live"|"double"|"offline";model:string|null;
   planned?:number;size?:"quick"|"standard"|"full";dataset?:string;stop_reason?:string|null;complete?:boolean;
   results:{id:string;question:string;text:string;rows:string[][];status:string;limitation:string|null;
-  author?:string;category?:string;error?:string|null;evidence?:unknown;hypothesis?:string;warnings?:unknown;
+  delivery?:string;review_draft?:string;review_server?:string;author?:string;category?:string;error?:string|null;evidence?:{refs?:unknown};hypothesis?:string;warnings?:unknown;
   elapsed_ms:number;cost:number|null;usage:Tokens|null;checks:Record<string,boolean|null>;passed:boolean;
   observations:Record<string,unknown>;expected:unknown;plan:unknown}[]};
 export function matchTrials(trials:Trial[]):[string,string][];

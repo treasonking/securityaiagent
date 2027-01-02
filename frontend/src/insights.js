@@ -40,6 +40,12 @@ export function parseTrial(data){
     !(obj.model===null||str(obj.model))||!Array.isArray(obj.results)||
     obj.results.length>(v3?150:100)||(!v3&&!obj.results.length)||
     !obj.results.every(r=>r&&[r.id,r.question,r.text,r.status].every(str)&&r.id&&r.question&&
+      // Optional local comparison material is never a delivered answer or a score.
+      (r.review_server===undefined||(v3&&obj.mode==="live"&&!r.passed&&r.status==="failed"&&
+        r.error==="UNVERIFIED_ANSWER"&&str(r.review_server)&&r.review_server.trim()))&&
+      (r.review_draft===undefined||(v3&&obj.mode==="live"&&str(r.review_draft)&&r.review_draft.trim()&&
+        !r.passed&&((r.status==="failed"&&r.error==="UNVERIFIED_ANSWER")||
+                    (r.status==="done"&&r.delivery==="partial"))))&&
       (r.limitation==null||str(r.limitation))&&typeof r.passed==="boolean"&&
       Array.isArray(r.rows)&&r.rows.length<40&&r.rows.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(str))&&
       (r.cost===null||finite(r.cost))&&finite(r.elapsed_ms)&&

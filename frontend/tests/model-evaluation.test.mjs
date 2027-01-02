@@ -50,3 +50,22 @@ test("no automatic language credit or synthetic score, even on complete trials",
   assert.equal(quality(full,reviews).total,97.625);
   assert.equal(quality({...full,results:rows.map(r=>({...r,checks}))},reviews).total,null);
 });
+
+test("local rejected drafts never become delivered text or earn credit",()=>{
+  const failed={...row,text:"",error:"UNVERIFIED_ANSWER",status:"failed",passed:false,author:"server",
+    checks:{...checks,state:false}};
+  const material={review_draft:"검토 전용 원문",review_server:"관측 로그 4건"};
+  const base={...trial,results:[failed,other]};
+  const load=(r,mode="live")=>parse({...trial,mode,results:[r,other]});
+  const inspected=load({...failed,...material});
+  assert.equal(inspected.results[0].text,"");
+  assert.deepEqual(quality(inspected),quality(base));
+  assert.equal(quality(inspected).total,null);
+  const partial=load({...failed,status:"done",error:null,delivery:"partial",review_draft:"검토용"});
+  assert.equal(partial.results[0].passed,false);
+  assert.throws(()=>load({...failed,...material},"offline"));
+  assert.throws(()=>load({...row,review_draft:"원문"}));
+  assert.throws(()=>load({...row,review_server:"대체"}));
+  assert.throws(()=>load({...failed,review_draft:{}}));
+  assert.throws(()=>load({...failed,review_draft:"x".repeat(6000)}));
+});
