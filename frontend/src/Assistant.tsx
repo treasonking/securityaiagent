@@ -14,13 +14,15 @@ function savedName(){
   try{return localStorage.getItem(preference)??""}catch{return ""}
 }
 type Settings = {
+  setResponding:(active:boolean)=>void;
   preferred:string; prefer:(name:string)=>void;
   selectModel:(name:string)=>void; discover:()=>void; mode?: Mode; selecting: boolean; area: Area; navigate: (a: Area) => void; reload: () => void;
 };
 const Assistant = createContext<Settings | null>(null);
 export const useAssistant = () => useContext(Assistant)!;
 
-export function ModelBar({ area, navigate, children }: {
+export function ModelBar({ area, navigate, children, responding, setResponding }: {
+  responding:boolean; setResponding:Settings["setResponding"];
   area: Area; navigate: (next: Area) => void; children: ReactNode;
 }) {
   const [mode, setMode] = useState<Mode>();
@@ -60,18 +62,21 @@ export function ModelBar({ area, navigate, children }: {
     } finally { if (request === pending.current) setSelecting(false); }
   }
   useEffect(() => {
+    void load();
+  }, []);
+  useEffect(() => {
+    if (responding || selecting) return;
     const sync = () => { void load(); };
-    sync();
     window.addEventListener("focus", sync);
     return () => window.removeEventListener("focus", sync);
-  }, []);
+  }, [responding, selecting]);
   const external = mode?.method === "openai";
-  return <Assistant.Provider value={{preferred, prefer, mode:uncertain?undefined:mode, selecting, area, navigate, selectModel:name=>void load("openai",name), discover:()=>void load(undefined,undefined,true), reload: () => void load()}}>
+  return <Assistant.Provider value={{preferred, prefer, setResponding, mode:uncertain?undefined:mode, selecting, area, navigate, selectModel:name=>void load("openai",name), discover:()=>void load(undefined,undefined,true), reload: () => void load()}}>
     <div className={"ai-bar" + (external ? " external" : "")}>
       <div className="ai-choice" role="group" aria-label="조사 대화 모델">
-        <button disabled={!mode || selecting} aria-pressed={mode?.method === "records"}
+        <button disabled={!mode || selecting || responding} aria-pressed={mode?.method === "records"}
           onClick={() => void load("records")}>오프라인</button>
-        {mode?.model && <button disabled={selecting} aria-pressed={external}
+        {mode?.model && <button disabled={selecting || responding} aria-pressed={external}
           onClick={() => void load("openai")}>OpenAI · {mode.model}</button>}
       </div>
       {error ? <span role="alert">{error} <button onClick={() => void load()}>다시 조회</button></span> :

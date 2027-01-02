@@ -36,7 +36,7 @@ export function Answer({job}:{job:Saved}){
   const external=job.method==="openai"&&job.status==="done"&&(!a.delivery||["model","partial"].includes(a.delivery));
   const cited=a.fact_catalog?.filter(f=>a.used_facts?.some(c=>c.fact_id===f.fact_id));
   return <>
-    {a.delivery&&<strong role="status">{deliveryLabel(a)}</strong>}
+    {a.delivery&&<strong className="agent-origin" data-delivery={a.delivery} role="status">{deliveryLabel(a)}</strong>}
     {!!a.rejected_claims&&<small>근거와 연결하지 못한 설명 {a.rejected_claims}개 제외</small>}
     {a.period&&<><small>적용 · {a.period}</small>
       {!!a.analysis_plan?.comparison_range.length&&<small className="v2-compare">비교 · {interval(a.analysis_plan.comparison_range)}</small>}
@@ -53,6 +53,7 @@ export function Answer({job}:{job:Saved}){
     {a.recommendation&&<p><b>권장 확인사항</b> · {a.recommendation}</p>}
     {external&&<details aria-label="인용한 관측">
       <summary>저장 자료에서 확인한 근거</summary>
+      {!!a.sentences?.length&&<small>수치는 서버가 계산했습니다. 모델이 직접 쓴 설명 {a.sentences.filter(s=>s.authored).length}문장을 검증해 표시했습니다.</small>}
       {job.steps.filter(s=>a.selected.includes(s.name)).map(s=><p key={s.name}>{s.summary}</p>)}
       {!!cited?.length&&<ul>{cited.map(f=><li key={f.fact_id}>
         {({previous:"비교 구간",change:"증감",inventory:"현재 목록",case:"사건",current:"선택 구간"} as Record<string,string>)[f.observation_scope]} · {f.label} · {f.value}{!["시각","유형","날짜"].includes(f.unit)&&f.unit}

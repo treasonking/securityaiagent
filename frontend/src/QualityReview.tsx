@@ -2,9 +2,13 @@ import {useEffect,useState,useRef} from "react";
 import {api} from "./ControlCenter";
 import {parseTrial,matchTrials,quality,type Rating,type Review,type Trial,type Usage} from "./insights.js";
 
+export function modelLabel(job:Usage){
+  return job.metrics.model || (job.method==="openai" ? "OpenAI 선택" : "오프라인");
+}
+
 export function Statistics({job}:{job:Usage}){
   const {metrics:m,usage:u}=job;
-  return <small>{m.model||"오프라인"} · {m.elapsed_ms} ms · 호출 {u.requests}회
+  return <small>{modelLabel(job)} · {m.elapsed_ms} ms · 호출 {u.requests}회
     {!!u.requests&&<> · 입력 {u.input_tokens||"미집계"} / 출력 {u.output_tokens||"미집계"} / 전체 {m.total_tokens||"미집계"} 토큰
       {m.estimated_usd!=null?" · 예상 $"+m.estimated_usd.toFixed(7)+" ("+m.price_date+")":" · 비용 미산출"}</>}
     {job.error&&" · "+job.error}</small>;

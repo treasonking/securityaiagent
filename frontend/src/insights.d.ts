@@ -4,6 +4,7 @@ export function deliveryLabel(a:Insight):string;
 export type Insight={
   delivery?:"model"|"partial"|"server"|"api_error"|"clarify"|"insufficient";
   rejected_claims?:number;
+  sentences?:{fact_id:string;kind:string;authored:boolean}[];
   fact_catalog?:{fact_id:string;label:string;unit:string;observation_scope:string;value:string|number}[];
   used_facts?:{fact_id:string;kind:string}[];
   analysis_plan?:WindowPair&{nature:string;source:string;requested_detail_level:string;follow_up_context:boolean};
@@ -13,7 +14,7 @@ export type Insight={
   evidence_events?:{at:string;id:string|number}[];
 };
 type Tokens={requests:number;input_tokens:number;output_tokens:number};
-export type Usage={metrics:{model:string|null;total_tokens:number;elapsed_ms:number;price_date:string|null;estimated_usd:number|null};usage:Tokens;status:string;error:string|null};
+export type Usage={method?:string;metrics:{model:string|null;total_tokens:number;elapsed_ms:number;price_date:string|null;estimated_usd:number|null};usage:Tokens;status:string;error:string|null};
 export type Rating={rating?:number;claim?:"yes"|"no"|""};
 export type Review=Record<string,Rating>;
 export type Trial={version:2|3;mode:"live"|"double"|"offline";model:string|null;

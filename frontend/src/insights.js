@@ -9,6 +9,8 @@ export function interval(range){
 }
 
 export function deliveryLabel(a){
+  if(a.delivery==="model"&&a.sentences?.length&&!a.sentences.some(s=>s.authored))
+    return "GPT 근거 선택 · 서버가 구성한 답변";
   return ({model:"GPT 설명 완료",partial:"일부 설명 검증 실패 · 검증된 부분만 표시",
     server:"서버 관측 결과만 제공",api_error:"API 오류 · 서버 관측 결과만 제공",
     insufficient:"자료 부족",clarify:"추가 확인 필요"})[a.delivery]??"";

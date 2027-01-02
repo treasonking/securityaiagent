@@ -57,3 +57,17 @@
 .quality-panel .lab-trial select,.quality-panel textarea{max-width:100%;box-sizing:border-box}
 .quality-panel .v2-question{min-width:0;max-width:100%}
 .quality-panel .lab-options{max-height:165px;overflow:auto}
+
+.agent-origin{display:block;color:#155b48;font-size:14px;margin:6px 0}
+.agent-origin:is([data-delivery="partial"],[data-delivery="api_error"],[data-delivery="insufficient"]){color:#955619}
+.agent-feed details{padding:0;border-top:none}
+.agent-feed details>summary{margin:0;padding:7px 0}
+.agent-feed .agent-usage summary{margin:0;padding:2px 0;border:none;font-size:12px;color:#4c665c}
+.agent-panel .agent-answer{line-height:1.65;overflow-wrap:anywhere}
+.agent-panel .agent-feed{max-height:clamp(180px,calc(100dvh - 495px),530px)}
+.agent-panel .agent-feed article>p:first-child{margin:3px 0 6px}
+.agent-panel .v2-compose input:focus-visible{outline:2px solid #17644e;outline-offset:2px}
+@media(max-width:760px){
+  .agent-panel .agent-feed{max-height:36dvh}
+  .agent-panel .v2-compose{grid-template-columns:auto minmax(0,1fr) auto;gap:4px}
+}

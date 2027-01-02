@@ -37,3 +37,13 @@ test("human review reads local trial files, rejects malformed data and duplicate
   for(const change of [{mode:"unknown"},{version:1},{results:[row,row]},{results:[{...row,text:{}}]}])
     assert.throws(()=>parseTrial(JSON.stringify({...data,...change})));
 });
+
+test("sentence origin is explicit in the chat and clipboard, with legacy and partial labels preserved",()=>{
+  const a={delivery:"model",text:"관측 로그 4건",rows:[],sentences:[{authored:false}]};
+  assert.match(deliveryLabel(a),/GPT 근거 선택.*서버/);
+  assert.ok(copyAnswer(a).startsWith(deliveryLabel(a)));
+  assert.equal(deliveryLabel({...a,sentences:undefined}),"GPT 설명 완료");
+  assert.equal(deliveryLabel({...a,sentences:[...a.sentences,{authored:true}]}),"GPT 설명 완료");
+  assert.match(deliveryLabel({...a,delivery:"partial"}),/일부 설명/);
+  assert.doesNotMatch(deliveryLabel({...a,delivery:"server"}),/GPT/);
+});
