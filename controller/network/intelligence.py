@@ -5,7 +5,7 @@ import secrets
 import time
 
 from fastapi import HTTPException
-from controller.network import alerts, brief, cases, intent, periods, answer_engine as engine
+from controller.network import alerts, brief, cases, intent, periods, explanation, answer_engine as engine
 
 KEY = "period_observation"
 AUTO = re.compile(r"오늘.*(?:일이|변화|무슨|요약해 줘)|어제.*오늘|24\s*시간|7\s*일|일주일|처음.*장비|트래픽.*(?:이유|원인)|"
@@ -118,13 +118,13 @@ def routes(scope,q,history,frozen):
         return True
     if scope.monitoring or scope.runs or scope.analysis or scope.start or scope.end:
         return False
-    if _previous(history) and (intent.CONTINUE.search(q) or re.search("설명|보고서|표로|근거|요약|그것|자세히",q)):
+    if _previous(history) and (intent.CONTINUE.search(q) or re.search("설명|보고서|표로|근거|요약|그것|자세히|시간대|먼저 확인|알 수 없|수준으로",q)):
         return True
     # Retain the established live overview and rolling one-hour tools for their own screens.
     if re.fullmatch(r"오늘\s*발생한\s*경보를?\s*요약해줘[.?]?|최근\s*(?:한|1)\s*시간(?:의 네트워크 상태를 설명해줘| 동안 무엇이 변했어)[.?]?",q):
         return False
     return bool(AUTO.search(q) or re.search(
-        r"주말|평일|월말|연말|주제|무슨 일|오늘|어제|그제|전날|이번\s*(주|달)|지난\s*(주|달)|최근\s*\d|지난\s*\d|[0-9](?:\s*월|\s*일|[./-]\d)|사건|요즘|며칠|이전 기간",q))
+        r"로그(?:를|에 대해|에 관해)?\s*(?:설명|분석해)|주말|평일|월말|연말|주제|무슨 일|오늘|어제|그제|전날|이번\s*(주|달)|지난\s*(주|달)|최근\s*\d|지난\s*\d|[0-9](?:\s*월|\s*일|[./-]\d)|사건|요즘|며칠|이전 기간",q))
 
 
 def choose(scope,question,history,*,now=None):
@@ -301,7 +301,7 @@ def _compose(d,meaning,q,focus,reference,order):
                         "로그인을 시도했지만 확인을 통과하지 못했다는 뜻이에요. 누가 시도했는지는 알 수 없어요.")
     if "case" not in d and fmt=="prose":
         if meaning.intent=="limits":
-            boundary=("누가 왜 재시도했는지, 계정 소유자가 맞는지는 인증 결과만으로 알 수 없습니다."
+            boundary=("누가 로그인을 시도했는지, 계정 소유자가 맞는지는 인증 결과만으로 알 수 없습니다."
                       if "failures" in meaning.requested_metrics else
                       "수집되지 않은 시간과 출처에 대해서는 발생 여부를 판단할 수 없습니다.")
             answer["text"]=boundary+"\n"+data["수집"]
@@ -357,6 +357,35 @@ def _compose(d,meaning,q,focus,reference,order):
         if "case" in d and fmt=="prose":
             lead=data["사건"]+"\n근거 시각 · "+data["시간순"]
         answer.update(text=lead if fmt!="table" else "",possible="",recommendation="")
+    if "case" not in d and "logs" in meaning.requested_metrics and metrics["events"]:
+        total, failed = metrics["events"], metrics["failures"]
+        share = round(100 * failed / total, 2)
+        if fmt=="prose" and meaning.intent in ("overview","explain") and "failures" in meaning.requested_metrics:
+            if style=="beginner":
+                answer.update(text=f"컴퓨터가 남긴 활동 기록 {total}건 중 인증 실패 {failed}건이 있어요. 로그인 확인을 통과하지 못한 기록이에요. "
+                              "본인이 다시 시도했는지는 로그인 시각과 본인 활동을 대조해야 알 수 있어요.")
+            elif style=="expert" and "alerts" in meaning.requested_metrics:
+                answer.update(text=f"관측 로그 {total}건 중 인증 실패 {failed}건으로 전체 로그 중 비중은 {share:g}%입니다. "
+                              f"경보 {metrics['alerts']}건은 마지막 관측 시각 기준으로 집계했습니다. "
+                              "분모에는 로그인 외 활동도 들어갈 수 있어 로그인 시도별 실패율로 해석할 수 없습니다.")
+            elif "alerts" in meaning.requested_metrics and re.search("로그.*설명",q):
+                answer.update(text=f"관측 로그 {total}건 중 인증 실패는 {failed}건입니다. "
+                              f"같은 구간에 경보가 {metrics['alerts']}건 있습니다. 경보와 로그는 따로 집계합니다.")
+        if meaning.intent=="causes" and "failures" in meaning.requested_metrics and fmt=="prose":
+            answer.update(text=f"인증 결과가 실패인 기록을 세었습니다. 관측 로그 {total}건 중 {failed}건으로 비중은 {share:g}%입니다. "
+                          "실패 이유나 접속자의 신원은 이 집계만으로 확인할 수 없습니다.",possible="")
+        if meaning.intent=="evidence" and fmt=="table":
+            evidence=[]
+            evidence.append(["관측 로그",f"{total}건"])
+            if "failures" in meaning.requested_metrics:
+                evidence.append(["인증 실패",f"{failed}건"])
+                evidence.extend(["실패 시각",brief.stamp(e["at"])] for e in reversed(d["auth_failures"][:6]))
+            if "alerts" in meaning.requested_metrics:
+                evidence.append(["경보",f"{metrics['alerts']}건"])
+            if len(evidence)>=2:
+                answer.update(rows=evidence)
+    if meaning.intent=="priority" and "case" not in d and fmt=="prose" and "먼저 확인" in q:
+        answer.update(text=lead+" "+brief.advice(d), possible="",recommendation="")
     if fmt=="three":
         answer.update(text="\n".join([lead.split(" · ")[0].splitlines()[0],answer["limitation"].split(" · ")[0],
                                         brief.advice(d).split(" → ")[0]]),rows=[],format="prose")
@@ -436,7 +465,12 @@ async def analyze(job,sources,model,question,scope,history):
                                 (prior.name=="today" and prior.bounds[0]!=interval.bounds[0])):
             break
         same.insert(0,j.context)
-    if external and has_data and not job.frozen and intent.semantic_needed(question):
+    glossary = []
+    if intent.GLOSSARY.search(raw) and meaning.follow_up_context and reuse:
+        glossary = last.get("terms", [])[:4]
+        if not glossary:
+            return hold(job, "직전 답변에서 풀이할 용어를 확인하지 못했습니다. 궁금한 용어를 지정하세요.",nature)
+    if external and has_data and not glossary and not job.frozen and intent.semantic_needed(question):
         job.status="planning"
         # A confirmed comparison may move to another day. Pass only the previous
         # enum choices, never earlier prose, identifiers, measurements or user notes.
@@ -459,14 +493,21 @@ async def analyze(job,sources,model,question,scope,history):
             meaning.requested_metrics.append("incidents")
     ranges=interval.public() if interval else dict(time_range=[brief.stamp(d["start"]),brief.stamp(d["end"])],comparison_range=[])
     plan=intent.AnalysisPlan(**meaning.model_dump(),**ranges,selected_incident=reference["id"] if reference else None,
-                             nature=nature,source=source)
+                             nature=nature,source=source,glossary=glossary)
     ordered=_order(d,meaning,reference)
     if job.frozen:
         ordered=last["order"]
     rows=[] if case else ordered
     focus=last["focus"] if last and meaning.follow_up_context else None
     answer=_compose(d,meaning,raw,focus,reference,ordered)
+    if glossary:
+        definitions = [explanation.DEFINITIONS[m] for m in glossary]
+        answer.update(text="\n".join(term+" · "+options[0] for term,options in definitions),
+                      possible="",recommendation="",rows=[],format="prose")
     cards=facts(d)
+    if not case and d["current"]["events"] and {"logs","failures"} <= set(meaning.requested_metrics):
+        share = round(100*d["current"]["failures"]/d["current"]["events"],2)
+        cards["전체 로그 중 인증 실패 비중"] = f"{share:g}%"
     if interval and interval.name=="사건 전후":
         cards["사건 전후"]="현재는 마지막 관측 이후, 비교는 최초 관측 이전입니다. 사건 구간 제외."
         if answer["text"]:
@@ -507,11 +548,12 @@ async def analyze(job,sources,model,question,scope,history):
     answer.update(delivery="server",fact_catalog=[f.visible() for f in offers])
     problem=None
     if not has_data:
-        answer.update(text="선택한 기간에 자료가 없습니다. 로그 출처와 수집 상태를 확인하세요.",
+        answer.update(text="선택한 기간에 자료가 없습니다. 해당 범위에서 분석할 로그나 관측 표본을 찾지 못했습니다. 로그 출처와 수집 상태를 확인하세요.",
                       possible="",rows=[],format="prose",missing=[KEY],delivery="insufficient")
     elif external and offers:
         turns=[] if job.frozen else same[-llm.MAX_PAIRS:]
         safe_plan=meaning.model_dump()
+        safe_plan["glossary"] = glossary
         safe_plan["selected_incident"]=bool(reference)
         # The external writer gets only approved measurements and the two
         # labeled windows. It cannot see event IDs, device names or notes.
@@ -544,7 +586,9 @@ async def analyze(job,sources,model,question,scope,history):
         job.verified_observation=answer
     else:
         job.answer=answer
-    job.snapshot=dict(question=question,namespace=namespace,data=d,window=window,interval=interval,case_ref=reference,order=ordered,focus=answer["focus"],
+    visible = "\n".join([answer["text"], *(cell for row in answer["rows"] for cell in row)])
+    terms = explanation.glossary(visible)
+    job.snapshot=dict(question=question,namespace=namespace,terms=terms,data=d,window=window,interval=interval,case_ref=reference,order=ordered,focus=answer["focus"],
                       meaning=meaning.model_dump(),similar=bool(reference and not case))
     job.context=dict(period=window,focus=answer["focus"],method=job.prompt.method,
                      context=dict(question=question,answer=answer["text"] or answer["rows"],limitation=answer["limitation"]))

@@ -9,11 +9,11 @@ import secrets
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-from controller.network import brief, alerts
+from controller.network import brief, alerts, explanation
 
 KEY = "period_observation"
 Kind = Literal["observation", "calculation", "association", "possibility",
-               "unknown", "recommendation", "limitation", "education"]
+               "unknown", "recommendation", "limitation", "education", "interpretation"]
 
 
 # The optional prose slot surrounds a complete, indivisible assertion.
@@ -29,7 +29,7 @@ FRAME = re.compile(
 # Restrict the writer on the wire. The stricter, kind-specific checks in
 # interpret() still decide whether a fragment is publishable. In particular
 # a Korean noun phrase cannot replace a measurement.
-PHRASE_PATTERN = r"^(?:|" + FRAME.pattern + r"|[가-힣]+(?: [가-힣]+){0,7})$"
+PHRASE_PATTERN = r"^(?:|" + FRAME.pattern + r"|[가-힣]+,?(?: [가-힣]+,?){0,15}[.]?)$"
 
 
 class Claim(BaseModel):
@@ -135,6 +135,12 @@ def project(d, plan, *, namespace=None):
     for case in reversed(d["cases"][:6]):
         add("incident_time",alerts.TYPES[case["kind"]][0]+" 사건 시각",brief.stamp(case["last_at"]),
             "시각","cases",ref=f"case/{case['id']}")
+    if plan.get("intent") == "repetition":
+        repeated = [row for row in d["kinds"] if row["count"] >= 2]
+        add("repeated_types", "경보가 두 건 이상인 유형", len(repeated), "종", "alerts", kind="calculation")
+        for index, row in enumerate(sorted(repeated, key=lambda r: (-r["count"],r["kind"]))[:5]):
+            add("repeated_alert", alerts.TYPES[row["kind"]][0]+" 경보", row["count"], "건", "alerts",
+                ref=f"{KEY}/current/repeated/{index}")
     return facts
 
 
@@ -152,10 +158,18 @@ def menu(facts, plan, question):
     """A deliberately small, question-specific projection, with explicit roles."""
     if not facts:
         return []
+    if plan.get("glossary"):
+        # A follow-up about words is scoped to concepts actually shown, not
+        # every term in the current database or the rejected draft.
+        return [f for f in facts if f.metric in plan["glossary"] and f.observation_scope != "previous"][:4]
     if facts[0].observation_scope=="case":
         return facts
     topics = plan["requested_metrics"]
     fields = list(dict.fromkeys(field for k in topics for field in TOPICS[k]))
+    if topics == ["logs"] and re.search("어떤 일|무슨 일", question):
+        fields = ["events","failures","alerts","high","gaps","failure_share",*fields]
+    if plan["intent"] == "repetition" and "alerts" in topics:
+        fields = ["repeated_types","repeated_alert","alerts",*fields]
     compare = plan["intent"]=="compare" or bool(re.search("대비|어제와|차이|비교|증감",question))
     chronology = plan["output_format"]=="chronology"
     preferred = []
@@ -171,12 +185,14 @@ def menu(facts, plan, question):
         preferred = ["date"]
     elif plan["intent"]=="priority":
         preferred = ["high"]
+    if plan["intent"]=="evidence" and plan["output_format"]=="table":
+        preferred = [key for key in ("events","failures","failure_time","alerts") if key in fields]
     if compare:
         if any(f.observation_scope=="previous" and f.time_range and facts[0].time_range and
                f.time_range[1]==facts[0].time_range[1] for f in facts):
             preferred = [k for k in fields if k.endswith("_daily")] + preferred
         fields = [k for k in fields if k not in ("failure_time","incident_time","alert_time")]
-    if not chronology:
+    if not chronology and not (plan["intent"]=="evidence" and plan["output_format"]=="table"):
         fields = [k for k in fields if not k.endswith("_time")]
     candidates = [f for f in facts if f.metric in fields and (compare or f.observation_scope not in ("previous","change"))]
     sequence = list(dict.fromkeys(preferred + fields))
@@ -255,12 +271,16 @@ def fragment(f, phrase):
 def interpret(f, claim):
     """Validate the kind independently of the model's chosen label."""
     k, phrase = claim.kind, claim.phrase.strip()
-    if claim.binding != f.binding:
+    if claim.binding != f.binding or claim.phrase != phrase:
         raise ValueError("binding")
     if k==f.kind:
         if phrase and not FRAME.fullmatch(phrase):
             raise ValueError("unbound measurement")
         return measure(f,claim.voice)
+    if phrase and (sentence := explanation.explain(f, k, phrase)):
+        return sentence
+    if k=="education" and not phrase and f.metric=="repeated_types":
+        return ["집계 기준","같은 유형으로 따로 저장된 경보를 셉니다. 한 경보에 묶인 활동은 구분할 수 없습니다."]
     if k=="education" and not phrase and f.source in NOTES:
         return ["용어 설명",NOTES[f.source]]
     if k=="association" and not phrase and f.metric=="links" and f.value:
@@ -356,8 +376,19 @@ required_comparison이 있으면 해당 측정값도 포함한다. 각 fact_id, 
 예시로 ‘먼저 기록을 보면 {fact}입니다.’, ‘쉽게 말해 {fact}이에요.’가 있다. 수치나 항목명을 직접 쓰지 않는다.
 voice는 direct, gentle, technical, compact 중 고른다. 초보자에게는 gentle과 education, 전문가에게는 technical과 비교 및 권장 확인을 고려한다.
 비교는 현재와 비교 구간을 함께 인용한다. 표는 두 행 이상, 세 줄은 세 항목, 한 문장은 핵심 관측 하나, 시간순은 시각 순이다.
-추가 설명은 앞에서 사용한 사실에 연결한다. education, unknown, limitation은 빈 phrase로 요청한다.
-recommendation은 확인할 명사구를 직접 작성한다. 예를 들어 로그인 기록과 세션 종료 시각, 수집 출처별 제외 기록.
+한 claim은 한 문장이다. 먼저 측정하고 그 fact_id와 binding으로만 해설을 덧붙인다. 의미에 맞게 고르고 나열만 하지 않는다.
+language는 사용할 수 있는 용어와 문장 재료다. 수치와 단위는 측정에만 있다. 새 사실을 쓰지 않는다.
+education은 definitions의 용어와 뜻으로 직접 풀어 쓴다. 예: 로그는 컴퓨터가 남긴 활동 기록이에요.
+unknown은 limits 중 하나를 골라 ‘이 기록만으로는 … 알 수 없어요.’처럼 쓴다.
+interpretation은 relations의 지표와 서술어를 이어 현재 수치가 뜻하는 바를 쓴다. 예를 들어 ‘로그 수는 비교 구간보다 늘었습니다.’
+possibility는 hypotheses에 있는 가설을 골라 ‘…했을 수도 있어요.’처럼 추정으로 한정한다.
+하루 개요는 로그 수와 인증 실패, 경보 중 중요한 신호를 고른다. 반복 질문은 repeated_types를 먼저 보여주고, 반복된 유형이 있으면 해당 경보 건수를 인용한다.
+쉬운 설명에서 정의를 붙인 항목은 원래 용어와 풀이를 한 번씩 사용한다. 원인과 신원은 확인되지 않은 부분을 명시한다.
+recommendation은 checks의 대상 한두 개로 ‘먼저 로그인 시각과 본인 활동 기록을 대조해 보세요.’처럼 쓴다.
+glossary가 참이면 정의할 항목마다 측정 후 education을 쓴다. 사용자는 용어 풀이만 본다.
+근거 요청은 수치의 분모나 시각, 비교는 같은 항목의 양쪽 수치와 증감, 한계는 불확실한 부분, 우선 확인은 구체적인 대조 대상을 고른다.
+세 줄은 핵심 사실과 의미와 다음 확인을 구분한다. 전문 설명은 집계 기준과 비교 범위를, 초보자 설명은 용어의 뜻을 강조한다.
+recommendation은 확인할 두 항목의 명사구만 써도 된다. 예를 들어 로그인 기록과 세션 종료 시각.
 possibility는 인증 실패의 재시도나 입력 오류, 송신량의 백업이나 업데이트처럼 검증이 필요한 가설의 명사구다.
 경보 규칙, 자동 통지, 수집 연속성, 침해나 인과관계를 추정해 사실로 말하지 않는다. 그 밖의 문장을 넣지 않는다.
 """
@@ -371,16 +402,18 @@ def compose(reply, payload, offered, facts, layout):
         text=""
     limit="" if reply.limitation=="." else reply.limitation
     table = getattr(reply,"rows",[])
-    if table or not editorial(limit,facts,limitation=True):
-        raise ValueError("unbound narrative")
+    invalid_limit = not editorial(limit, facts, limitation=True)
     if not reply.claims:
-        if not text or layout!="prose" or not editorial(text,facts):
+        if table or invalid_limit or not text or layout!="prose" or not editorial(text,facts):
             raise ValueError("untyped claim")
         return dict(text=text, rows=[], limitation=limit, format="prose",
                     selected=[KEY], used_facts=[], delivery="model", rejected_claims=0)
     by_id = {f.fact_id:f for f in offered}
     seen, accepted, parts = set(), [], []
-    bad = int(bool(text))
+    # Never interpolate a rejected field or promote a partial reply to full.
+    bad = int(bool(text)) + int(invalid_limit) + len(table)
+    if invalid_limit:
+        limit = ""
     for claim in reply.claims:
         f=by_id.get(claim.fact_id)
         if not f or (f.fact_id,claim.kind) in seen or (
@@ -405,10 +438,48 @@ def compose(reply, payload, offered, facts, layout):
                and c["kind"]=="observation"]
         if times!=sorted(times):
             raise ValueError("order")
-    body,rows=narrative(parts,layout,accepted)
-    return dict(text=body,rows=rows,format="table" if rows else "sentence" if layout=="sentence" else "prose",
-                limitation=limit,selected=[KEY],used_facts=accepted,
-                delivery="partial" if bad else "model",rejected_claims=bad)
+    glossary = bool(payload.get("glossary"))
+    body, rows, shown = render_units(parts, layout, accepted, glossary, bad)
+    return dict(text=body, rows=rows, format="table" if rows else "sentence" if layout=="sentence" else "prose",
+                limitation=limit, selected=[KEY], used_facts=accepted, sentences=shown,
+                delivery="partial" if bad else "model", rejected_claims=bad)
+
+
+def render_units(parts, layout, accepted, glossary, bad):
+    pairs = list(zip(parts, accepted, strict=True))
+    if glossary:
+        # Measurements still have to validate; omit them from a glossary-only reply.
+        pairs = [(part, c) for part, c in pairs if c["kind"] == "education" and c["phrase"]]
+        if not pairs:
+            raise ValueError("missing definition")
+    # Do not repeat long ISO bounds in every row. Keep different windows
+    # explicit and preserve every number and its role. If an explanation
+    # already defines a term, use the term itself in the gentle measurement.
+    defined = {c["fact_id"] for _, c in pairs if c["kind"]=="education" and c["phrase"]}
+    windows = set()
+    concise = []
+    for (label, value), c in pairs:
+        if c["kind"] in ("observation", "calculation"):
+            metric = c["binding"].split("/")[1]
+            if c["voice"]=="technical" and " [" in label:
+                window, _, subject = label.partition(" · ")
+                if window in windows:
+                    label = window.split(" [", 1)[0]+" · "+subject
+                windows.add(window)
+            if c["voice"]=="gentle" and c["fact_id"] in defined and metric in ("events","failures","alerts"):
+                label = label.partition(" · ")[0]+" · "+explanation.DEFINITIONS[metric][0]
+        concise.append(([label, value], c))
+    pairs = concise
+    # A valid sentence remains useful even if a rejected neighbour makes it
+    # impossible to meet a requested line count. Never label that as success.
+    if bad and ((layout == "table" and len(pairs) < 2) or (layout == "three" and len(pairs) != 3)):
+        layout = "prose"
+    body, rows = narrative([p for p, _ in pairs], layout, [c for _, c in pairs])
+    shown = [dict(fact_id=c["fact_id"], kind=c["kind"],
+                  authored=bool(c["phrase"] and c["kind"] not in ("observation","calculation")
+                                and p[1] == c["phrase"].strip()))
+             for p,c in pairs]
+    return body, rows, shown
 
 
 def verify_render(answer, snapshot):
@@ -422,8 +493,27 @@ def verify_render(answer, snapshot):
         claims=[Claim.model_validate(c) for c in answer["used_facts"]]
         if not claims:
             return editorial(answer["text"],facts) and not answer["rows"] and bool(answer["text"])
-        parts=[interpret(by_id[c.fact_id],c) for c in claims]
-        text,rows=narrative(parts,answer["analysis_plan"]["output_format"],answer["used_facts"])
-        return text==answer["text"] and rows==answer["rows"]
-    except (KeyError,ValueError,TypeError,AttributeError):
+        if claims[0].fact_id != offered[0].fact_id:
+            return False
+        seen = set()
+        parts = []
+        for c in claims:
+            fact = by_id[c.fact_id]
+            if (c.fact_id,c.kind) in seen or (c.kind != fact.kind and (c.fact_id,fact.kind) not in seen):
+                return False
+            seen.add((c.fact_id,c.kind))
+            parts.append(interpret(fact,c))
+        prior = comparison_for(offered)
+        if prior and (prior.fact_id,prior.kind) not in seen:
+            return False
+        plan = answer["analysis_plan"]
+        if plan["output_format"] == "chronology":
+            times = [by_id[c.fact_id].value for c in claims if by_id[c.fact_id].unit == "시각"
+                     and c.kind == "observation"]
+            if times != sorted(times):
+                return False
+        text,rows,shown=render_units(parts,plan["output_format"],answer["used_facts"],
+                                     bool(plan.get("glossary")),answer.get("rejected_claims",0))
+        return text==answer["text"] and rows==answer["rows"] and answer.get("sentences",shown)==shown
+    except (KeyError,ValueError,TypeError,AttributeError,IndexError):
         return False

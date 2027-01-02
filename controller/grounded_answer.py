@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from common.sanitize import redact_text
-from controller.network import answer_engine as engine
+from controller.network import answer_engine as engine, explanation
 from controller.log_investigation import run_structured
 
 # Bound variable JSON with a conservative UTF-8 byte ceiling (byte-level tokenizer).
@@ -308,7 +308,8 @@ async def explain(model, question, facts, turns, *, incident=False, analysis=Non
         data = dict(question=question, scope="workspace", facts=facts, catalog=engine.packet(offers),
                     required_first=offers[0].fact_id, required_comparison=comparison.fact_id if comparison else None,
                     references=[secrets.token_hex(6)],layout=analysis["output_format"],
-                    level=analysis["requested_detail_level"])
+                    level=analysis["requested_detail_level"], intent=analysis["intent"],
+                    glossary=bool(analysis.get("glossary")), language=explanation.guide(offers))
         # Do not append the generic writer instruction to write a paragraph
         # or table. Both are rendered from verified claims by the server.
         instructions = (engine.instructions(analysis, catalog[0].data_nature)
@@ -318,7 +319,26 @@ async def explain(model, question, facts, turns, *, incident=False, analysis=Non
                     references=[secrets.token_hex(6) for _ in facts])
         assessment=bool(ASSESSMENTS.intersection(facts))
         instructions=(WORKSPACE_INSTRUCTIONS if assessment else OBSERVATION_INSTRUCTIONS)+style
-    payload = fit_context(data, turns)
+    if incident:
+        # Vocabulary hints are optional. Never evict the question, previous
+        # turn or primary evidence just to fit all the sentence examples.
+        base = {k:v for k,v in data.items() if k != "language"}
+        payload = fit_context(base, turns)
+        payload["language"] = {}
+        focus = {"priority":"checks", "limits":"limits", "causes":"hypotheses",
+                 "compare":"relations"}.get(analysis["intent"], "definitions")
+        for name in dict.fromkeys([focus, *data["language"]]):
+            choices = payload["language"][name] = {}
+            for key, options in data["language"][name].items():
+                choices[key] = options
+                if len(json.dumps(payload, ensure_ascii=False).encode("utf-8")) > INPUT_BUDGET:
+                    del choices[key]
+            if not choices:
+                del payload["language"][name]
+        if len(json.dumps(payload, ensure_ascii=False).encode("utf-8")) > INPUT_BUDGET:
+            del payload["language"]
+    else:
+        payload = fit_context(data, turns)
     try:
         reply = await asyncio.wait_for(run_structured(
             model, payload, schema, instructions,
