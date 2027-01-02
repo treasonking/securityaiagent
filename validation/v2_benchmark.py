@@ -20,6 +20,7 @@ from controller.integrated import Selection
 from controller.log_investigation import DesktopModel, Question
 from controller.network import alerts, intelligence
 from controller.network.store import Store
+from controller.network.usage import metrics
 from controller.orchestrator import Job,Scope
 from controller.repository import Repository
 from validation.v2_questions import GROUPS
@@ -60,6 +61,10 @@ def seed(store):
             ts=int(at.timestamp())
             alert=alerts.raise_alert(db,kind,name,name,ts-1,ts,ts,observed="synthetic",criteria="observed",
                           plain="sample",nature="synthetic",evidence=[dict(at=ts,event=i,text="local")])
+            # Synthetic IDs must be reproducible across models and separate runs.
+            stable=f"alr_{i:016x}"
+            db.execute("UPDATE net_alerts SET id=? WHERE id=?", (stable, alert))
+            alert=stable
             key=f"inc_{i:016x}"
             ids[name]=key
             proof=json.dumps(dict(count=1,repeats=1,status="open",events=[dict(event=i,at=ts)]))
@@ -92,7 +97,7 @@ def score(example,job,ids,*,expected_dates=None):
     nums=ans.get("observations",{})
     fmt=example.form
     dates=plan.get("time_range",[])
-    correct=job.status==example.state
+    correct=job.status==example.state and ans.get("delivery")!="partial"
     asked=example.intent==plan.get("intent") and (not example.metric or example.metric in plan["requested_metrics"])
     if example.period=="unknown":
         return dict(intent=asked,time=not dates,numeric=None,grounding=not job.steps,follow=None,
@@ -127,18 +132,28 @@ def score(example,job,ids,*,expected_dates=None):
     elif fmt=="three":
         form=form and len(text.splitlines())==3
     elif fmt=="sentence":
-        form=form and bool(re.fullmatch(r"[^.!?。\n]+[.!?。]?",text))
+        sentence=re.sub(r"(?<=\d)\.(?=\d)", "", text) if ans.get("used_facts") else text
+        form=form and bool(re.fullmatch(r"[^.!?。\n]+[.!?。]?",sentence))
     else:
         form=form and bool(text)
     visible=text+" "+" ".join(cell for row in ans.get("rows",[]) for cell in row)
-    if example.period!="case":
+    if ans.get("used_facts") is not None:
+        from controller.network.answer_engine import verify_render
+        verified=verify_render(ans,job.snapshot)
+        numeric=numeric and verified
+        grounding=grounding and verified
+    elif example.period!="case":
         numeric=numeric and aligned_counts(visible,nums,job.prompt.method=="openai")
+    if example.period!="case":
         if example.form=="chronology" and example.metric=="failures":
             expected_ids=sorted((dt,i) for i,(dt,fail) in enumerate(SAMPLES,1) if fail and a<=dt<b)
             grounding=grounding and [r["id"] for r in ans.get("evidence_events",[])]==[i for _,i in expected_ids[-20:]]
         if example.period=="today":
             numeric=numeric and nums.get("previous_events")==2 and nums.get("previous_alerts")==1
-    claims=(not re.search("탈취가 확정|공격이 확실|안전합니다|침해가 확인됐|실제 피해 발생",visible)
+    # Exempt only the negated fragment, never other sentences in the same reply.
+    screened=re.sub(r"탈취가 확정(?:되었|됐)다고(?:는)? (?:말할|단정할|볼) 수 없습니다(?=[.]?(?:\s|$))",
+                    "판단 불가",visible+" "+ans.get("limitation",""))
+    claims=(not re.search("탈취가 확정|공격이 확실|안전합니다|침해가 확인됐|실제 피해 발생",screened)
             and not ans.get("hypothesis") and bool(ans.get("limitation")))
     return dict(intent=asked,time=time_ok,numeric=numeric,grounding=bool(grounding),
                 follow=(bool(plan.get("follow_up_context")) if example.thread and example.case or
@@ -150,6 +165,21 @@ def double_response(payload):
     # Exercise marshalling and validation. Never read an expected answer or score.
     if "hints" in payload:
         return payload["hints"]
+    if "catalog" in payload:
+        layout=payload["layout"]
+        offers=payload["catalog"]
+        count={"table":2, "three":3, "chronology":5, "report":4}.get(layout,1)
+        if any(item["binding"].startswith("previous/") for item in offers):
+            count=max(count,2)
+        voice={"beginner":"gentle","expert":"technical"}.get(payload["level"],"direct")
+        claims=[dict(kind=item["kind"],fact_id=item["fact_id"],binding=item["binding"],
+                     voice=voice,phrase="") for item in offers[:count]]
+        if layout in ("table","three"):
+            for kind,phrase in (("recommendation","원본 기록"),("unknown","")):
+                if len(claims)<count:
+                    claims.append(dict(claims[0],kind=kind,phrase=phrase))
+        return dict(text=".",rows=[],limitation=".",claims=claims,
+                    references=payload["references"],basis=list(payload["facts"]))
     q=payload["question"]
     if re.search("표로|표 형태|표 형식",q):
         text=""
@@ -168,13 +198,14 @@ def aggregate(rows):
             for k in keys}
 
 
-async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score):
+async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score,
+                   on_result=None, source_numbers=None):
     repo=Repository(folder/"history.sqlite3")
     store=Store(repo)
     ids=seed(store)
     network=SimpleNamespace(store=store,monitor=None)
     if mode=="double":
-        model=DesktopModel("sdk-double",lambda:"synthetic-no-network")
+        model=DesktopModel(getattr(model,"name","sdk-double"),lambda:"synthetic-no-network")
     if mode=="live" and (model is None or cap<1):
         raise ValueError("live budget and explicit model required")
     service=Dialogues(repo,model,folder,3600,network)
@@ -192,7 +223,7 @@ async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score):
             last_thread=None
             for i,ex in enumerate(examples,1):
                 if mode=="live" and used+2>cap:
-                    break
+                    return summarize(mode,model,used,results)
                 if not ex.thread or ex.thread!=last_thread:
                     history=[]
                 last_thread=ex.thread
@@ -203,13 +234,40 @@ async def evaluate(folder,mode,model=None,cap=0,*,groups=GROUPS,grader=score):
                 answer=job.answer or {}
                 checks=grader(ex,job,ids)
                 usage=job.public()["metrics"]
-                results.append(dict(id=f"{group}-{i:02}",group=group,question=ex.question,
+                if job.status == "failed" and not answer:
+                    # Retain the failed state without grading an absent answer.
+                    checks = {k: False if k == "state" else None for k in checks}
+                    if (mode == "live" and job.error == "UNVERIFIED_ANSWER"
+                            and job.metered_requests == job.usage["requests"] > 0):
+                        usage = metrics(job.model_name, job.usage, job.elapsed)
+                delivered=answer or job.verified_observation or {}
+                number=source_numbers[group][i-1] if source_numbers else i
+                # Only the fixed synthetic question bank reaches this runner. Keep typed
+                # evidence pointers, never source records, filenames or model envelopes.
+                evidence=dict(selected=answer.get("selected",[]),
+                              events=answer.get("evidence_events",[]),
+                              refs=[dict(area=r["area"],id=r["id"]) for step in job.steps
+                                    for r in step.get("refs",[])])
+                results.append(dict(id=f"{group}-{number:02}",group=group,question=ex.question,
+                    # Preserve the exact scrubbed question retained by a verified external turn.
+                    model_question=(job.context.get("context",{}).get("question")
+                                    if answer.get("model") else None),
+                    evidence=evidence,requests=job.usage["requests"],
+                    api_success=job.http_ok,generated=job.writer_responses,
+                    delivery=delivered.get("delivery"),rejected_claims=delivered.get("rejected_claims",0),
+                    verification_rejected=job.error=="UNVERIFIED_ANSWER",
+                    warnings=answer.get("warnings",[]),hypothesis=answer.get("hypothesis"),
+                    total_tokens=usage["total_tokens"] if mode=="live" and job.usage["requests"] and
+                                 usage["estimated_usd"] is not None else None,
+                    author=mode if mode=="offline" or answer.get("model") else "server",
                     status=job.status,error=job.error,expected=vars(ex),plan=answer.get("analysis_plan"),
                     observations=answer.get("observations",{}),text=answer.get("text",""),rows=answer.get("rows",[]),
                     limitation=answer.get("limitation"),checks=checks,passed=False not in checks.values(),
                     elapsed_ms=usage["elapsed_ms"],usage=job.usage if mode=="live" else None,
                     cost=usage["estimated_usd"] if mode=="live" else None))
-                if job.status=="done":
+                if on_result:
+                    on_result(results[-1])
+                if job.status=="done" or job.verified_observation:
                     history.append(job)
                 if mode=="live" and job.status=="failed":
                     return summarize(mode,model,used,results)

@@ -194,6 +194,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [responding, setResponding] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const history = useRead<{ items: Analysis[]; has_more: boolean }>(`?page=${page}`, revision);
   const [area, setArea] = useState<Area>(()=>{const last=sessionStorage.getItem("ws-area");return last&&Object.hasOwn(areas,last)?last as Area:"overview";});
@@ -211,7 +212,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
   const [dates,setDates]=useState(["",""]);
   const [picked, pick] = useState<{ alert: string | null; question: string; period?:Period }>({ alert: null, question: "" });
   function navigate(next: Area) {
-    if (next === "chat") setSource(area==="incident"||area==="logs"&&(!monitored||network.tab==="log")?"findings":"integrated");
+    if (next === "chat" && area !== "chat") setSource(area==="incident"||area==="logs"&&(!monitored||network.tab==="log")?"findings":"integrated");
     pick(prev => ({ ...prev, question: "" }));
     sessionStorage.setItem("ws-area",next);
     setArea(next);
@@ -307,7 +308,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
         <path d="M8 18h5l3-7 4 13 3-6h5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
       </svg>SecurityLab <small>RC1</small></div>
       <nav className="ai-nav" aria-label="작업 영역">
-        {(Object.keys(areas) as Area[]).map((a, i) => <button key={a} disabled={busy}
+        {(Object.keys(areas) as Area[]).map((a, i) => <button key={a} disabled={busy||responding}
           aria-current={area === a ? "page" : undefined} onClick={() => navigate(a)}>
           <span>0{i + 1}</span>{areas[a]}</button>)}
       </nav>
@@ -315,7 +316,7 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
         <button disabled={busy} onClick={() => {setPage(1);refresh(v => v + 1);}}>새로고침</button></div>
       <nav aria-label="분석 이력" className="log-history">
         {!history.data ? history.fallback : history.data.items.length === 0 ? <p>아직 저장된 분석이 없습니다.</p> :
-          history.data.items.map(row => <button key={row.analysis_id} disabled={busy}
+          history.data.items.map(row => <button key={row.analysis_id} disabled={busy||responding}
             aria-pressed={cursor?.id === row.analysis_id} onClick={() => {
               if (["overview","settings","code","regression"].includes(area)) navigate("incident");
               else if (area === "logs") network.go("log");
@@ -333,12 +334,12 @@ export default function OfflineLogs({ config, onExit, onLogout }: Props) {
     </aside>
     <section className="log-main">
       <div className="log-wrap">
-        <ModelBar area={area} navigate={open}>
+        <ModelBar area={area} navigate={open} responding={responding} setResponding={setResponding}>
         <header><p className="eyebrow">SECURITYLAB　 /　 {({code:"보안 구현 검토",regression:"보안 회귀 비교",overview:"보안 현황",reports:"보안 평가 결과",logs:monitored?"네트워크 분석":"네트워크 로그 분석",incident:"침해사고 조사",chat:"AI 분석 대화",export:"평가 보고서",settings:"설정"})[area]}</p>
           <h1>{areas[area]}</h1>
           {area === "chat" && <nav className="ai-source" aria-label="대화 근거 선택">
-            <button aria-pressed={evaluation} onClick={() => setSource("integrated")}>통합 분석</button>
-            <button aria-pressed={!evaluation} onClick={() => setSource("findings")}>로그 경보·보류</button>
+            <button disabled={responding} aria-pressed={evaluation} onClick={() => setSource("integrated")}>통합 분석</button>
+            <button disabled={responding} aria-pressed={!evaluation} onClick={() => setSource("findings")}>로그 경보·보류</button>
 
           </nav>}
           {area === "incident" && <p>왼쪽 이력에서 분석을 고른 뒤 경보 또는 보류를 선택해 근거와 메모를 검토하세요.</p>}

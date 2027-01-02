@@ -9,26 +9,49 @@ export const areas: Record<Area, string> = {
 };
 export type Method = "records" | "openai";
 type Mode = { method: Method; model: string | null; configured:string[]; available:string[]; can_check:boolean; checked:boolean };
+const preference="securitylab.preferred-model";
+function savedName(){
+  try{return localStorage.getItem(preference)??""}catch{return ""}
+}
 type Settings = {
+  setResponding:(active:boolean)=>void;
+  preferred:string; prefer:(name:string)=>void;
   selectModel:(name:string)=>void; discover:()=>void; mode?: Mode; selecting: boolean; area: Area; navigate: (a: Area) => void; reload: () => void;
 };
 const Assistant = createContext<Settings | null>(null);
 export const useAssistant = () => useContext(Assistant)!;
 
-export function ModelBar({ area, navigate, children }: {
+export function ModelBar({ area, navigate, children, responding, setResponding }: {
+  responding:boolean; setResponding:Settings["setResponding"];
   area: Area; navigate: (next: Area) => void; children: ReactNode;
 }) {
   const [mode, setMode] = useState<Mode>();
   const [uncertain, setUncertain]=useState(false);
   const [selecting, setSelecting] = useState(false);
   const [error, setError] = useState("");
+  const [preferred,remember]=useState(savedName);
+  function prefer(name:string){
+    if(name&&(!mode?.available.includes(name)||mode.method!=="records"))return;
+    try{
+      if(name)localStorage.setItem(preference,name);
+      else localStorage.removeItem(preference);
+      remember(name);
+      if(name)void load("records",name);
+    }catch{setError("브라우저의 모델 기본값을 저장할 수 없습니다.")}
+  }
   const pending = useRef(0);
   async function load(method?: Method, model?:string, check=false) {
     const request = ++pending.current;
     setSelecting(true);
     try {
-      const next = await investigationRequest<Mode>(check?"/assistant/models/check":"/assistant/mode", check?{}:method ? { method, model } : undefined);
+      let next = await investigationRequest<Mode>(check?"/assistant/models/check":"/assistant/mode", check?{}:method ? { method, model } : undefined);
       if (request !== pending.current) return;
+      // Only reapply a public label after explicit server-side catalog discovery.
+      // Loading a preference can never turn on external transmission.
+      if(check&&next.method==="records"&&next.available.includes(preferred)&&next.model!==preferred){
+        next=await investigationRequest<Mode>("/assistant/mode",{method:"records",model:preferred});
+        if(request!==pending.current)return;
+      }
       setMode(next);
       setUncertain(false);
       setError("");
@@ -39,18 +62,21 @@ export function ModelBar({ area, navigate, children }: {
     } finally { if (request === pending.current) setSelecting(false); }
   }
   useEffect(() => {
+    void load();
+  }, []);
+  useEffect(() => {
+    if (responding || selecting) return;
     const sync = () => { void load(); };
-    sync();
     window.addEventListener("focus", sync);
     return () => window.removeEventListener("focus", sync);
-  }, []);
+  }, [responding, selecting]);
   const external = mode?.method === "openai";
-  return <Assistant.Provider value={{mode:uncertain?undefined:mode, selecting, area, navigate, selectModel:name=>void load("openai",name), discover:()=>void load(undefined,undefined,true), reload: () => void load()}}>
+  return <Assistant.Provider value={{preferred, prefer, setResponding, mode:uncertain?undefined:mode, selecting, area, navigate, selectModel:name=>void load("openai",name), discover:()=>void load(undefined,undefined,true), reload: () => void load()}}>
     <div className={"ai-bar" + (external ? " external" : "")}>
       <div className="ai-choice" role="group" aria-label="조사 대화 모델">
-        <button disabled={!mode || selecting} aria-pressed={mode?.method === "records"}
+        <button disabled={!mode || selecting || responding} aria-pressed={mode?.method === "records"}
           onClick={() => void load("records")}>오프라인</button>
-        {mode?.model && <button disabled={selecting} aria-pressed={external}
+        {mode?.model && <button disabled={selecting || responding} aria-pressed={external}
           onClick={() => void load("openai")}>OpenAI · {mode.model}</button>}
       </div>
       {error ? <span role="alert">{error} <button onClick={() => void load()}>다시 조회</button></span> :
